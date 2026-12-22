@@ -1,0 +1,21 @@
+Cloudink for Nextcloud
+Copyright (c) shellmann and contributors. Licensed under AGPL-3.0-or-later (see LICENSE).
+
+App icon and logo
+-----------------
+The app icons and the logo (img/*.svg) are based on the Nextcloud logo. "Nextcloud"
+and the Nextcloud logo are registered trademarks of Nextcloud GmbH. The licence of
+this code does not grant any right to use them; see https://nextcloud.com/brand/.
+
+Screenshots
+-----------
+The screenshots show invented data. The photos in them are the example photos that
+come with Nextcloud (Creative Commons Attribution); map pictures are
+(c) OpenStreetMap contributors.
+
+Fonts and map
+-------------
+The built app contains the fonts Nunito and Lora (SIL Open Font License 1.1) and the
+Leaflet library (BSD 2-Clause). Map pictures and place names come from OpenStreetMap
+(© OpenStreetMap contributors), weather data from Open-Meteo.com (CC BY 4.0). Both
+services are only asked when the user switches them on.

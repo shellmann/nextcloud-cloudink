@@ -1,0 +1,41 @@
+// Fonts are bundled with the app (no request to Google or any other server).
+// Only woff2 and only the latin subset, to keep the bundle small.
+@font-face {
+	font-family: 'Nunito';
+	font-style: normal;
+	font-weight: 400 600;
+	font-display: swap;
+	src: url('@fontsource/nunito/files/nunito-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+	font-family: 'Nunito';
+	font-style: normal;
+	font-weight: 700 800;
+	font-display: swap;
+	src: url('@fontsource/nunito/files/nunito-latin-700-normal.woff2') format('woff2');
+}
+
+@font-face {
+	font-family: 'Lora';
+	font-style: normal;
+	font-weight: 400;
+	font-display: swap;
+	src: url('@fontsource/lora/files/lora-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+	font-family: 'Lora';
+	font-style: italic;
+	font-weight: 400;
+	font-display: swap;
+	src: url('@fontsource/lora/files/lora-latin-400-italic.woff2') format('woff2');
+}
+
+@font-face {
+	font-family: 'Lora';
+	font-style: normal;
+	font-weight: 700;
+	font-display: swap;
+	src: url('@fontsource/lora/files/lora-latin-700-normal.woff2') format('woff2');
+}

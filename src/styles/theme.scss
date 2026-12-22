@@ -1,0 +1,148 @@
+// "Morning light" palette: neutral ground, raspberry coral, sunny yellow.
+// No tinted text or surfaces, and yellow and orange are never darkened – both
+// turn brown. Light by default; dark when Nextcloud's theme is dark, or when
+// it follows the system and the system is dark.
+.cloudink {
+	--j-bg: #F7F7F9;
+	--j-surface: #FFFFFF;
+	--j-surface-soft: #EEEEF3;
+	--j-text: #1E1E24;
+	--j-text-soft: #5A5A66;
+	--j-text-faint: #6F6F7B;
+	--j-question: #A3173F;
+	--j-accent: #D0345C;
+	--j-accent-text: #FFFFFF;
+	--j-accent-soft: #FDE8EE;
+	--j-accent-soft-text: #A3173F;
+	--j-highlight: #FFD84D;
+	--j-highlight-text: #1E1E24;
+	--j-border: rgba(30, 30, 36, 0.12);
+	--j-focus: #D0345C;
+	--j-chart-up: #D0345C;
+	// Better and worse than usual: red only for what is worse
+	--j-better: #185FA5;
+	--j-worse: #D0345C;
+
+	// Moods go from cool to sunny, the same in light and dark
+	--j-mood-1-bg: #8B7CF0; --j-mood-1-fg: #1E1E24;
+	--j-mood-2-bg: #5AAEF0; --j-mood-2-fg: #1E1E24;
+	--j-mood-3-bg: #B9BBC6; --j-mood-3-fg: #1E1E24;
+	--j-mood-4-bg: #FF9A62; --j-mood-4-fg: #1E1E24;
+	--j-mood-5-bg: #FFD84D; --j-mood-5-fg: #1E1E24;
+	// How much of the mood colour a calendar day takes on
+	--j-mood-mix: 42%;
+
+	--j-font-ui: 'Nunito', var(--font-face, sans-serif);
+	--j-font-text: 'Lora', Georgia, serif;
+	--j-radius: 16px;
+}
+
+@mixin cloudink-dark {
+	--j-bg: #1B1B20;
+	--j-surface: #27272E;
+	--j-surface-soft: #32323C;
+	--j-text: #F4F4F7;
+	--j-text-soft: #B4B4C0;
+	--j-text-faint: #9A9AA8;
+	--j-question: #FF9DB4;
+	--j-accent: #FF7A99;
+	--j-accent-text: #1E1E24;
+	--j-accent-soft: #43293A;
+	--j-accent-soft-text: #FFC2D0;
+	--j-border: rgba(244, 244, 247, 0.14);
+	--j-focus: #FF7A99;
+	--j-chart-up: #EC5F83;
+	--j-better: #4A9BE0;
+	--j-worse: #EC5F83;
+	// Less on dark: white numbers on a yellow day have to stay readable
+	--j-mood-mix: 36%;
+}
+
+body[data-themes*='dark'] .cloudink {
+	@include cloudink-dark;
+}
+
+@media (prefers-color-scheme: dark) {
+	body:not([data-themes*='light']):not([data-themes*='dark']) .cloudink {
+		@include cloudink-dark;
+	}
+}
+
+.cloudink {
+	min-height: 100%;
+	container-type: inline-size;
+	background: var(--j-bg);
+	color: var(--j-text);
+	font-family: var(--j-font-ui);
+
+	:focus-visible {
+		outline: 2px solid var(--j-focus);
+		outline-offset: 2px;
+	}
+}
+
+.cloudink .lb-pill {
+	display: inline-flex;
+	margin: 0;
+	box-shadow: none;
+	background-color: var(--j-accent-soft);
+	align-items: center;
+	gap: 6px;
+	min-height: 34px;
+	padding: 4px 14px;
+	border: none;
+	border-radius: 999px;
+	background: var(--j-accent-soft);
+	color: var(--j-accent-soft-text);
+	font: inherit;
+	font-size: 14px;
+	cursor: pointer;
+
+	&:hover {
+		filter: brightness(0.96);
+	}
+}
+
+.cloudink .lb-icon-button {
+	display: inline-flex;
+	margin: 0;
+	padding: 0;
+	min-height: 44px;
+	box-shadow: none;
+	background-color: transparent;
+	align-items: center;
+	justify-content: center;
+	width: 44px;
+	height: 44px;
+	border: none;
+	border-radius: 50%;
+	background: transparent;
+	color: var(--j-text-soft);
+	cursor: pointer;
+
+	&:hover,
+	&:focus-visible {
+		background-color: var(--j-accent-soft);
+	}
+}
+
+// Only there to separate the pages from popovers, see App.vue
+.cloudink__page {
+	display: contents;
+}
+
+// Below the tabs of a section, a page needs no room for the menu button
+.cloudink .section-tabs + .cloudink__page > * > header {
+	padding-inline-start: 0;
+}
+
+.cloudink .section-tabs + .cloudink__page > * {
+	padding-top: 18px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.cloudink * {
+		animation: none !important;
+		transition: none !important;
+	}
+}

@@ -1,0 +1,63 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\Cloudink\Controller;
+
+use OCA\Cloudink\AppInfo\Application;
+use OCA\Cloudink\Service\SettingsService;
+use OCA\Text\Event\LoadEditor;
+use OCP\AppFramework\Controller;
+use OCP\AppFramework\Http\Attribute\NoAdminRequired;
+use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
+use OCP\AppFramework\Http\ContentSecurityPolicy;
+use OCP\AppFramework\Http\FeaturePolicy;
+use OCP\AppFramework\Http\TemplateResponse;
+use OCP\AppFramework\Services\IInitialState;
+use OCP\EventDispatcher\IEventDispatcher;
+use OCP\IRequest;
+use OCP\IUserSession;
+use OCP\Util;
+
+class PageController extends Controller {
+
+	public function __construct(
+		IRequest $request,
+		private IEventDispatcher $eventDispatcher,
+		private IInitialState $initialState,
+		private IUserSession $userSession,
+		private SettingsService $settings,
+	) {
+		parent::__construct(Application::APP_ID, $request);
+	}
+
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	public function index(): TemplateResponse {
+		// The editor of the Text app, when it is installed
+		if (class_exists(LoadEditor::class)) {
+			$this->eventDispatcher->dispatchTyped(new LoadEditor());
+		}
+		$user = $this->userSession->getUser();
+		$settings = $user === null ? [] : $this->settings->get($user->getUID());
+		if ($user !== null) {
+			$this->initialState->provideInitialState('settings', $settings);
+		}
+		Util::addTranslations(Application::APP_ID);
+		Util::addScript(Application::APP_ID, 'nextcloud-cloudink-main');
+		$response = new TemplateResponse(Application::APP_ID, 'index');
+		// Nextcloud forbids microphone and location unless an app asks for them;
+		// the browser still asks the user
+		$features = new FeaturePolicy();
+		$features->addAllowedMicrophoneDomain("'self'");
+		$features->addAllowedGeoLocationDomain("'self'");
+		$response->setFeaturePolicy($features);
+		// Allowed, not requested: the browser only asks OpenStreetMap once a map
+		// is shown, and that needs the map to be switched on. Allowing it here
+		// lets somebody switch it on while writing, without loading the page anew.
+		$policy = new ContentSecurityPolicy();
+		$policy->addAllowedImageDomain('https://tile.openstreetmap.org');
+		$response->setContentSecurityPolicy($policy);
+		return $response;
+	}
+}

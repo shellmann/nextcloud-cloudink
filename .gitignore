@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+vendor/
+
+# Build output
+/js/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+
+# Test coverage
+coverage/
+
+# Temp files
+*.tmp
+*.temp
+
+# Deployment artifacts
+*.tar.gz
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+
+# Local Docker dev environment (machine-local, plaintext test passwords)
+docker-compose.yml
+docker-compose.override.yml
+
+# Working material
+/design/
+CLAUDE.md
