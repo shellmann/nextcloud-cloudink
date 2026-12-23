@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- A message says whether a change in the settings was saved
+- A warning when you leave a day whose entry is not saved yet
+
 ## [0.1.0] - 2026-12-22
 
 First version, for Nextcloud 35. In English and German.

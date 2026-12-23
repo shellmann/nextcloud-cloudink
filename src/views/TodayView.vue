@@ -213,6 +213,7 @@
 
 <script>
 import { getCurrentUser } from '@nextcloud/auth'
+import { showWarning } from '@nextcloud/dialogs'
 import { t } from '@nextcloud/l10n'
 import AlertCircleOutline from 'vue-material-design-icons/AlertCircleOutline.vue'
 import CalendarStar from 'vue-material-design-icons/CalendarStar.vue'
@@ -833,6 +834,13 @@ export default {
 			if (this.dirty && !this.draftStored) {
 				this.blocked = to.fullPath
 				return false
+			}
+			// The status under the editor goes with the page, so say it once more
+			if (this.dirty) {
+				const date = formatDate(this.date)
+				showWarning(this.conflict
+					? t('cloudink', 'The entry for {date} was changed somewhere else. Open it to choose a version.', { date })
+					: t('cloudink', 'The entry for {date} is not saved yet. It is kept in this browser and sent later.', { date }))
 			}
 			return true
 		},

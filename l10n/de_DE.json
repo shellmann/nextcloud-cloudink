@@ -159,6 +159,7 @@
 		"Not saved yet, and this browser cannot keep a copy. Leave this page open until it is saved.": "Noch nicht gespeichert, und dieser Browser kann keine Kopie behalten. Lass die Seite offen, bis gespeichert ist.",
 		"The other version has no text.": "Die andere Fassung hat keinen Text.",
 		"The entry for {date} was changed somewhere else. Open it to choose a version.": "Der Eintrag vom {date} wurde an anderer Stelle geändert. Öffne ihn, um eine Fassung zu wählen.",
+		"The entry for {date} is not saved yet. It is kept in this browser and sent later.": "Der Eintrag vom {date} ist noch nicht gespeichert. Er bleibt in diesem Browser und wird später übertragen.",
 		"Use the left and right arrow keys to read individual points.": "Mit den Pfeiltasten links und rechts liest du einzelne Punkte.",
 		"Mood in the other version: {value}": "Stimmung in der anderen Fassung: {value}",
 		"Place in the other version: {value}": "Ort in der anderen Fassung: {value}",

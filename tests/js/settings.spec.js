@@ -1,3 +1,4 @@
+import { showError, showSuccess } from '@nextcloud/dialogs/toast'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { saveSettings } from '../../src/api.js'
@@ -5,6 +6,10 @@ import { useSettingsStore } from '../../src/stores/settings.js'
 import { mergeList } from '../../src/utils/lists.js'
 
 vi.mock('../../src/api.js', () => ({ saveSettings: vi.fn() }))
+vi.mock('@nextcloud/dialogs/toast', () => ({
+	showError: vi.fn(() => ({ hideToast: vi.fn() })),
+	showSuccess: vi.fn(() => ({ hideToast: vi.fn() })),
+}))
 vi.mock('@nextcloud/initial-state', () => ({
 	loadState: () => ({ places: true, weather: true, map: true, mood: true, templates: [] }),
 }))
@@ -16,6 +21,8 @@ describe('saving settings', () => {
 	beforeEach(() => {
 		setActivePinia(createPinia())
 		saveSettings.mockReset()
+		showError.mockClear()
+		showSuccess.mockClear()
 		vi.spyOn(console, 'error').mockImplementation(() => {})
 	})
 
@@ -41,6 +48,35 @@ describe('saving settings', () => {
 		await store.update({ places: false })
 		expect(shown(store)).toEqual([false, false, false])
 		expect(store.saveState).toBe('saved')
+	})
+
+	it('says with a toast whether it was saved', async () => {
+		const store = useSettingsStore()
+		await store.update({ mood: false })
+		expect(showSuccess).toHaveBeenCalledWith('Saved')
+		expect(showError).not.toHaveBeenCalled()
+
+		saveSettings.mockImplementationOnce(offline)
+		await store.update({ mood: true })
+		expect(store.mood).toBe(false)
+		expect(showError).toHaveBeenCalledWith('The settings could not be saved. Try again later.')
+		expect(showSuccess).toHaveBeenCalledTimes(1)
+	})
+
+	it('takes a toast away when the next one says the same or better', async () => {
+		const store = useSettingsStore()
+		saveSettings.mockImplementationOnce(offline)
+		await store.update({ mood: false })
+		const error = showError.mock.results[0].value
+
+		// another setting works, the first one is still not saved
+		await store.update({ places: false })
+		const first = showSuccess.mock.results[0].value
+		expect(error.hideToast).not.toHaveBeenCalled()
+
+		await store.update({ mood: false })
+		expect(first.hideToast).toHaveBeenCalled()
+		expect(error.hideToast).toHaveBeenCalled()
 	})
 
 	it('keeps what was typed, with the error, until it is saved', async () => {

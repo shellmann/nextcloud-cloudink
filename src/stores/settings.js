@@ -1,4 +1,6 @@
+import { showError, showSuccess } from '@nextcloud/dialogs/toast'
 import { loadState } from '@nextcloud/initial-state'
+import { t } from '@nextcloud/l10n'
 import { defineStore } from 'pinia'
 import { saveSettings } from '../api.js'
 import { mergeList } from '../utils/lists.js'
@@ -28,6 +30,10 @@ const DEFAULTS = {
 
 /** Saved as changes to what the server has, not as a whole */
 const LISTS = ['activities', 'templates']
+
+// The toasts on screen, so that quick changes do not pile them up
+let successToast = null
+let errorToast = null
 
 export const useSettingsStore = defineStore('settings', {
 	state: () => {
@@ -74,6 +80,7 @@ export const useSettingsStore = defineStore('settings', {
 				const lists = keys.filter((key) => LISTS.includes(key))
 				// What the lists were before the change
 				const base = Object.fromEntries(lists.map((key) => [key, this.server[key]]))
+				let ok = true
 				try {
 					const saved = await saveSettings(lists.length ? { ...payload, base } : payload)
 					for (const key of keys) {
@@ -88,6 +95,7 @@ export const useSettingsStore = defineStore('settings', {
 					}
 					this.failed = this.failed.filter((key) => !keys.includes(key))
 				} catch (e) {
+					ok = false
 					console.error('Cloudink: could not save settings', e)
 					// A later change of the same setting decides for itself
 					const last = keys.filter((key) => this.changes[key] === mine[key])
@@ -97,8 +105,27 @@ export const useSettingsStore = defineStore('settings', {
 					this.failed = [...new Set([...this.failed, ...last])]
 				}
 				this.saveState = this.failed.length ? 'error' : 'saved'
+				this.announce(ok)
 			})
 			return this.queue
+		},
+
+		/**
+		 * Tell how the last save went. The error stays in sight while another
+		 * setting is still not saved.
+		 *
+		 * @param {boolean} ok whether it reached the server
+		 */
+		announce(ok) {
+			successToast?.hideToast()
+			if (!ok || !this.failed.length) {
+				errorToast?.hideToast()
+			}
+			if (ok) {
+				successToast = showSuccess(t('cloudink', 'Saved'))
+			} else {
+				errorToast = showError(t('cloudink', 'The settings could not be saved. Try again later.'))
+			}
 		},
 
 		/**

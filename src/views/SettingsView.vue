@@ -286,11 +286,8 @@
 
 		<PrintSheet v-if="printing?.length" :entries="printing" @done="printing = null" />
 
-		<p class="settings__status" aria-live="polite">
-			<template v-if="store.saveState === 'saved'">
-				{{ t('cloudink', 'Saved') }}
-			</template>
-			<template v-else-if="store.saveState === 'error'">
+		<p class="settings__status">
+			<template v-if="store.saveState === 'error'">
 				{{ t('cloudink', 'The settings could not be saved. Try again later.') }}
 			</template>
 		</p>
