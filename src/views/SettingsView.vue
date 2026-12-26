@@ -142,6 +142,7 @@
 			<p class="settings__hint">
 				{{ t('cloudink', 'The map pictures come from openstreetmap.org. It learns your device\'s address, the address of this Nextcloud and which part of the map you look at.') }}
 				{{ t('cloudink', 'Your Nextcloud also asks there for the name of a chosen place, and of the place under the pin when you move the map by keyboard or go to your location. The position is rounded to about a hundred meters.') }}
+				{{ t('cloudink', 'When you type the name of a place, your Nextcloud asks there where it is, so that the map and the weather fit.') }}
 				<ExternalLink :href="links.openStreetMap">
 					{{ t('cloudink', 'About OpenStreetMap') }}
 				</ExternalLink>

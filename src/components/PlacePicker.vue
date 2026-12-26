@@ -6,6 +6,7 @@
 		<div v-if="!settings.map" class="picker__consent">
 			<p>{{ t('cloudink', 'The map pictures come from openstreetmap.org. It learns your device\'s address, the address of this Nextcloud and which part of the map you look at.') }}</p>
 			<p>{{ t('cloudink', 'Your Nextcloud also asks there for the name of a chosen place, and of the place under the pin when you move the map by keyboard or go to your location. The position is rounded to about a hundred meters.') }}</p>
+			<p>{{ t('cloudink', 'When you type the name of a place, your Nextcloud asks there where it is, so that the map and the weather fit.') }}</p>
 			<NcButton variant="primary" @click="allow">
 				{{ t('cloudink', 'Show the map') }}
 			</NcButton>
@@ -55,7 +56,7 @@ import NcDialog from '@nextcloud/vue/components/NcDialog'
 import CrosshairsGps from 'vue-material-design-icons/CrosshairsGps.vue'
 import { fetchPlaceName, fetchPlaces } from '../api.js'
 import { useSettingsStore } from '../stores/settings.js'
-import { canLocate, currentPosition, pickerStart } from '../utils/places.js'
+import { canLocate, currentPosition, pickerStart, samePosition } from '../utils/places.js'
 
 import 'leaflet/dist/leaflet.css'
 
@@ -231,11 +232,9 @@ export default {
 			// Rounded as the server stores it: about a metre
 			const round = (v) => Math.round(v * 1e5) / 1e5
 			const position = { lat: round(lat), lon: round(lng) }
-			// The map is off by a pixel or so: not moved means the same place, so that its weather stays
+			// Not moved means the same place, so that its weather stays
 			const { start } = this
-			const unmoved = start?.lat !== undefined
-				&& Math.abs(position.lat - start.lat) < 1e-4 && Math.abs(position.lon - start.lon) < 1e-4
-			this.$emit('pick', unmoved ? { lat: start.lat, lon: start.lon } : position)
+			this.$emit('pick', samePosition(start, position) ? { lat: start.lat, lon: start.lon } : position)
 		},
 	},
 }

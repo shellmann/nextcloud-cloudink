@@ -29,7 +29,7 @@ A calm, cheerful place to write a few lines every day.
 - **Reminder**: an optional daily notification, only while the day is still empty
 - **Private**: entries stay on your own Nextcloud, fonts are bundled. Only if you switch them on:
   weather is looked up at open-meteo.com (by your server, with rounded coordinates and the date),
-  map pictures come from openstreetmap.org (loaded by your browser), and with the map on your server asks there for the village or district of a place
+  map pictures come from openstreetmap.org (loaded by your browser), and with the map on your server asks there for the village or district of a place and where a typed place name is
     ]]></description>
     <description lang="de"><![CDATA[
 # Cloudink
@@ -55,7 +55,7 @@ Ein ruhiger, heller Ort für ein paar Zeilen am Tag.
 - **Erinnerung**: auf Wunsch täglich eine Benachrichtigung, nur solange der Tag noch leer ist
 - **Privat**: Einträge bleiben auf deiner Nextcloud, Schriften sind eingebaut. Nur wenn du es einschaltest:
   Das Wetter wird bei open-meteo.com nachgeschlagen (von deinem Server, mit gerundeten Koordinaten und Datum),
-  die Kartenbilder kommen von openstreetmap.org (vom Browser geladen), und bei eingeschalteter Karte fragt dein Server dort nach Ortsteil oder Dorf
+  die Kartenbilder kommen von openstreetmap.org (vom Browser geladen), und bei eingeschalteter Karte fragt dein Server dort nach Ortsteil oder Dorf und danach, wo ein eingetippter Ort liegt
     ]]></description>
     <version>0.1.0</version>
     <licence>AGPL-3.0-or-later</licence>

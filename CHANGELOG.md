@@ -10,6 +10,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - A message says whether a change in the settings was saved
 - A warning when you leave a day whose entry is not saved yet
+- A typed name of a village or town moves the pin there, so that map and weather fit; with the map switched on
+
+### Changed
+- A village is named with its town, like "Smallby, Greatby"
+- A new pin brings its own name; a typed name stays with the spot it was given for
+
+### Fixed
+- Inside a town, the name of a nearby village was given to the place
+- A place name being typed was overwritten when the weather arrived
+- No weather for a place that was only typed
 
 ## [0.1.0] - 2026-12-22
 

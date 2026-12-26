@@ -4,14 +4,14 @@
 			<span class="place__symbol" aria-hidden="true">📍</span>
 			<input
 				ref="name"
+				v-model="typed"
 				type="text"
 				class="place__name"
 				maxlength="120"
-				:value="modelValue?.name ?? ''"
 				:placeholder="t('cloudink', 'Where were you?')"
 				:aria-label="t('cloudink', 'Place')"
-				@change="setName($event.target.value)"
-				@keydown.enter="done($event.target.value)">
+				@change="setName(typed)"
+				@keydown.enter="done">
 			<button
 				v-if="canLocate"
 				type="button"
@@ -36,7 +36,7 @@
 			<button
 				type="button"
 				class="lb-pill"
-				@click="editing = false">
+				@click="done">
 				{{ t('cloudink', 'Done') }}
 			</button>
 		</template>
@@ -80,10 +80,13 @@
 <script>
 import { t } from '@nextcloud/l10n'
 import { defineAsyncComponent } from 'vue'
-import { fetchPlaceName } from '../api.js'
+import { fetchPlaceName, fetchPlacePosition, fetchPlaces } from '../api.js'
 import { useSettingsStore } from '../stores/settings.js'
-import { canLocate, currentPosition } from '../utils/places.js'
+import { canLocate, currentPosition, distanceKm, newestPlace, samePosition } from '../utils/places.js'
 import { describeWeather } from '../utils/weather.js'
+
+/** Within this distance the position of a day is more exact than that of a town's name */
+const SAME_AREA_KM = 5
 
 export default {
 	name: 'DayPlace',
@@ -109,7 +112,7 @@ export default {
 	emits: ['update:modelValue'],
 
 	data() {
-		return { editing: false, locating: false, picking: false, naming: false, status: '' }
+		return { editing: false, locating: false, picking: false, naming: false, status: '', typed: '' }
 	},
 
 	computed: {
@@ -141,10 +144,18 @@ export default {
 		modelValue(value) {
 			this.latest = value
 		},
+
+		// A new name shows in the field, but never over text being typed there
+		'modelValue.name': function(name, before) {
+			if (this.typed === (before ?? '')) {
+				this.typed = name ?? ''
+			}
+		},
 	},
 
 	mounted() {
 		this.latest = this.modelValue
+		this.typed = this.modelValue?.name ?? ''
 		// A position saved before there were names
 		if (this.hasPosition && !this.modelValue.name && this.modelValue.auto === undefined) {
 			this.lookUp(this.modelValue)
@@ -157,6 +168,7 @@ export default {
 
 	methods: {
 		open() {
+			this.typed = this.latest?.name ?? ''
 			this.editing = true
 			this.$nextTick(() => this.$refs.name?.focus())
 		},
@@ -168,6 +180,7 @@ export default {
 
 		setName(value) {
 			const name = value.trim()
+			this.typed = name
 			if (name === (this.latest?.name ?? '')) {
 				return
 			}
@@ -175,12 +188,54 @@ export default {
 			if (!name) {
 				delete place.name
 			}
+			this.status = ''
 			this.update(place.name || place.lat !== undefined ? place : null)
+			this.findPosition()
 		},
 
-		done(value) {
-			this.setName(value)
+		done() {
+			this.setName(this.typed)
+			// Also for a name that was saved without a position
+			if (this.latest?.lat === undefined) {
+				this.findPosition()
+			}
 			this.editing = false
+		},
+
+		// A typed name of a village or town takes the pin, and with it the weather, there
+		async findPosition() {
+			const before = this.latest
+			const name = before?.name
+			// The same service as the map
+			if (!name || !useSettingsStore().map || this.finding === name) {
+				return
+			}
+			this.finding = name
+			try {
+				const near = before.lat !== undefined
+					? before
+					: newestPlace(await fetchPlaces().catch(() => []))
+				const found = await fetchPlacePosition(name, near)
+				const now = this.latest
+				// Meanwhile renamed, moved or left
+				if (this.gone || now?.name !== name || now.lat !== before.lat || now.lon !== before.lon) {
+					return
+				}
+				if (!found) {
+					if (now.lat === undefined) {
+						this.status = t('cloudink', 'No place is called so. You can choose it on the map.')
+					}
+				} else if (now.lat === undefined || distanceKm(now, found) > SAME_AREA_KM) {
+					this.update({ ...now, ...found })
+					this.status = t('cloudink', 'The pin is now on {name}.', { name }, { escape: false })
+				}
+			} catch (e) {
+				console.error('Cloudink: no position for the name', e)
+			} finally {
+				if (this.finding === name) {
+					this.finding = null
+				}
+			}
 		},
 
 		remove() {
@@ -207,9 +262,13 @@ export default {
 			}
 		},
 
-		// A new position: a name of the user's own stays, a looked up one does not
+		// A new position brings its own name. A name of the user's own only stays
+		// with the spot it was given for, or gets its first position.
 		choose(position) {
-			const own = this.latest?.auto !== true && this.latest?.name
+			const before = this.latest
+			const own = before?.auto !== true
+				&& (before?.lat === undefined || samePosition(before, position))
+				&& before?.name
 			const place = { ...position, ...(own && { name: own, auto: false }) }
 			this.status = ''
 			this.editing = false

@@ -627,6 +627,8 @@ export default {
 		onPlace(value) {
 			if (value?.lat !== this.place?.lat || value?.lon !== this.place?.lon) {
 				this.weather = null
+				// Also a position asked for before needs its weather again
+				this.weatherAsked = null
 			}
 			this.place = value
 			this.markDirty()

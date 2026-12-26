@@ -34,7 +34,7 @@ fonts included.
 **External requests** happen only if you switch them on (off at first): your server looks up the
 weather at open-meteo.com (coordinates rounded to two decimals, plus the date), and your browser
 loads the map images from openstreetmap.org. With the map on, the server also asks there for the
-village or district (position rounded to about 100 m).
+village or district (position rounded to about 100 m), and where a place is whose name you type.
 
 Only the latest Nextcloud version is supported (currently 35).
 

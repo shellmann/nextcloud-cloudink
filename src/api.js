@@ -245,6 +245,16 @@ export async function fetchPlaceName({ lat, lon }) {
 }
 
 /**
+ * @param {string} name of a village or town, as typed
+ * @param {?{lat: number, lon: number}} near where it is expected to be close to
+ * @return {Promise<?{lat: number, lon: number}>} null when no place is called so
+ */
+export async function fetchPlacePosition(name, near) {
+	const { data } = await axios.post(base('/place-position'), { name, lat: near?.lat, lon: near?.lon })
+	return data.position
+}
+
+/**
  * @return {Promise<Array<{date: string, lat: number, lon: number, name: string, mood: number|null}>>}
  */
 export async function fetchPlaces() {
