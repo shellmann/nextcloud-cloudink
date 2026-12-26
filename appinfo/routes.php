@@ -34,7 +34,7 @@ return [
 		['name' => 'attachment#destroy', 'url' => '/api/entries/{date}/attachments/{id}', 'verb' => 'DELETE', 'requirements' => ['date' => '\d{4}-\d{2}-\d{2}', 'id' => '\d+']],
 		['name' => 'place#index', 'url' => '/api/places', 'verb' => 'GET'],
 		['name' => 'place#name', 'url' => '/api/place-name', 'verb' => 'POST'],
-		['name' => 'place#position', 'url' => '/api/place-position', 'verb' => 'POST'],
+		['name' => 'place#search', 'url' => '/api/place-search', 'verb' => 'POST'],
 		['name' => 'place#weather', 'url' => '/api/entries/{date}/weather', 'verb' => 'POST', 'requirements' => ['date' => '\d{4}-\d{2}-\d{2}']],
 		['name' => 'day#show', 'url' => '/api/entries/{date}/day', 'verb' => 'GET', 'requirements' => ['date' => '\d{4}-\d{2}-\d{2}']],
 		['name' => 'entry#summary', 'url' => '/api/summary', 'verb' => 'GET'],

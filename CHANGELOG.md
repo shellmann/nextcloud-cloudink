@@ -10,7 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - A message says whether a change in the settings was saved
 - A warning when you leave a day whose entry is not saved yet
-- A typed name of a village or town moves the pin there, so that map and weather fit; with the map switched on
+- For a typed village or town up to three matching places are offered; choosing one sets map and weather; with the map switched on
+- While typing a place, places from your own entries are offered
 
 ### Changed
 - A village is named with its town, like "Smallby, Greatby"

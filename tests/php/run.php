@@ -74,20 +74,20 @@ check('a long first paragraph is no title', Markdown::titleAndExcerpt(str_repeat
 check('a village is named with its town, without the street', PlaceNameService::read('{"address":{"road":"Main St","village":"Smallby","municipality":"Greatby"}}') === 'Smallby, Greatby');
 check('a village that is its own municipality is named once', PlaceNameService::read('{"address":{"village":"Smallby","municipality":"Smallby","county":"Far County"}}') === 'Smallby');
 check('the county only names a place without anything else', PlaceNameService::read('{"address":{"county":"Far County"}}') === 'Far County');
-$found = json_encode([
-	['name' => 'Newton', 'lat' => '56.5', 'lon' => '-3.5'],
-	['name' => 'Newton', 'lat' => '50.12', 'lon' => '10.02'],
-	['name' => 'Waterton (Lake)', 'lat' => '50.14', 'lon' => '9.95'],
-	['name' => 'Köln', 'namedetails' => ['name:en' => 'Cologne'], 'lat' => '50.94', 'lon' => '6.96'],
+$hit = static fn (string $name, float $lat, float $lon, array $address = []) => ['name' => $name, 'lat' => (string)$lat, 'lon' => (string)$lon, 'address' => $address];
+$hits = json_encode([
+	$hit('Newton', 56.5, -3.5, ['county' => 'Far County', 'country' => 'Farland']),
+	$hit('Newton', 60.0, 5.0),
+	$hit('Newton', 61.0, 5.0),
+	$hit('Newton', 50.12, 10.02, ['municipality' => 'Greatby', 'state' => 'State', 'country' => 'Land']),
+	$hit('Newton', 50.13, 10.03),
 ]);
-check('a searched place close by counts before a better known one', PlaceNameService::pick($found, 'Newton', [50.0, 10.0]) === ['lat' => 50.12, 'lon' => 10.02]);
-check('without a position close by the best known one counts', PlaceNameService::pick($found, 'newton', [10.0, 10.0]) === ['lat' => 56.5, 'lon' => -3.5]);
-check('additions in brackets or after a comma do not matter', PlaceNameService::pick($found, 'Waterton, Somewhere', null) === ['lat' => 50.14, 'lon' => 9.95]);
-check('a name in another language counts', PlaceNameService::pick($found, 'Cologne', null) === ['lat' => 50.94, 'lon' => 6.96]);
-check('a name that is only similar leads nowhere', PlaceNameService::pick($found, 'Newton Garden', null) === null && PlaceNameService::pick('{"error":"x"}', 'Newton', null) === null);
-check('a district is named with its city', PlaceNameService::read('{"address":{"suburb":"Camden","borough":"Camden Town","city":"London"}}') === 'Camden, London');
-check('a town is not named twice', PlaceNameService::read('{"address":{"city_district":"Newton (East)","town":"Newton (East)"}}') === 'Newton (East)');
-check('an answer without address has no name', PlaceNameService::read('{"error":"Unable to geocode"}') === null);
+$near = PlaceNameService::matches($hits, [50.0, 10.0]);
+check('at most three places are offered', count($near) === 3);
+check('a place close by comes first, with its town and region', $near[0] === ['lat' => 50.12, 'lon' => 10.02, 'name' => 'Newton, Greatby', 'detail' => 'State, Land']);
+check('one place known twice is offered once', $near[1]['lat'] === 56.5 && $near[1]['detail'] === 'Far County, Farland');
+check('without a position the order of the service stays', PlaceNameService::matches($hits, null)[0]['lat'] === 56.5);
+check('an answer without results offers nothing', PlaceNameService::matches('{"error":"x"}', null) === [] && PlaceNameService::matches('[]', [50.0, 10.0]) === []);
 check('where a name came from is kept', EntryService::cleanPlace(['lat' => 1, 'lon' => 2, 'name' => 'x', 'auto' => true])['auto'] === true);
 check('an empty place keeps no flag', EntryService::cleanPlace(['name' => '', 'auto' => false]) === []);
 check('valid date passes', EntryService::validDate('2028-02-29') === '2028-02-29');

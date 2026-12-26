@@ -10,8 +10,8 @@ use OCP\ICacheFactory;
 use Psr\Log\LoggerInterface;
 
 /**
- * The name of the village or city district at a position, and the position of a
- * village or town with a given name, both from OpenStreetMap (Nominatim). Asked
+ * The name of the village or city district at a position, and the villages and
+ * towns a typed name may mean, both from OpenStreetMap (Nominatim). Asked
  * by the server, only for who switched the map on. Positions are rounded to
  * about a hundred metres (coarser ones often land in the next district), and
  * nothing about the user is sent. Answers are kept, as the usage policy of the
@@ -27,8 +27,11 @@ class PlaceNameService {
 	 * a town. No street is taken from the answer.
 	 */
 	private const ZOOM = 18;
-	/** A place of the wanted name this close counts before better known ones */
+	/** Places this close are offered before better known ones */
 	private const NEAR_KM = 30;
+	/** Two results of the same name this close are the same place */
+	private const SAME_KM = 10;
+	private const OFFERED = 3;
 
 	private ICache $cache;
 
@@ -64,36 +67,32 @@ class PlaceNameService {
 	}
 
 	/**
-	 * Where the village or town of this name is. Only places called exactly so
-	 * count: a name of the user's own, like "Grandma's garden", leads nowhere.
+	 * Villages and towns a typed name may mean, for the user to choose from.
 	 *
-	 * @param ?array{0: float, 1: float} $near position the place is expected close to
-	 * @param ?array{0: float, 1: float} $around region to prefer in the search
-	 * @return ?array{lat: float, lon: float} null when there is none or it cannot be asked
+	 * Only the name is sent: preferring a region would leave out namesakes abroad.
+	 *
+	 * @param ?array{0: float, 1: float} $near position to list close places first
+	 * @return list<array{lat: float, lon: float, name: string, detail: string}> empty when there is none or it cannot be asked
 	 */
-	public function find(string $name, ?array $near, ?array $around, string $language): ?array {
+	public function search(string $name, ?array $near, string $language): array {
 		$query = [
 			'q' => $name,
 			'featureType' => 'settlement',
-			'limit' => 10,
-			'namedetails' => 1,
+			// Enough that the one nearby is among them, also for a common name
+			'limit' => 40,
+			'addressdetails' => 1,
 			'accept-language' => $language,
 		];
-		if ($around !== null) {
-			// About a hundred kilometres each way; only a preference, not a limit
-			[$lat, $lon] = [round($around[0], 1), round($around[1], 1)];
-			$query['viewbox'] = implode(',', [$lon - 1, min($lat + 1, 90), $lon + 1, max($lat - 1, -90)]);
-		}
-		$key = 'find:' . hash('sha256', json_encode($query));
+		$key = 'search:' . hash('sha256', json_encode($query));
 		$body = $this->cache->get($key);
 		if (!is_string($body)) {
 			$body = $this->ask(self::SEARCH_URL, $query);
 			if ($body === null) {
-				return null;
+				return [];
 			}
 			$this->cache->set($key, $body, self::KEPT_SECONDS);
 		}
-		return self::pick($body, $name, $near);
+		return self::matches($body, $near);
 	}
 
 	/** @return ?string the body of the answer, null when there is none */
@@ -113,37 +112,60 @@ class PlaceNameService {
 	}
 
 	/**
-	 * The match of a search: the closest one to $near within reach, else the
-	 * first, which the service holds to be the best known.
+	 * The places of a search worth offering: those close to $near first, the
+	 * closest at the top, then the others as the service ranks them, which is by
+	 * how well known they are.
 	 *
 	 * @param ?array{0: float, 1: float} $near
-	 * @return ?array{lat: float, lon: float}
+	 * @return list<array{lat: float, lon: float, name: string, detail: string}>
 	 */
-	public static function pick(string $body, string $name, ?array $near): ?array {
-		// "Smallby, Greatby" is called Smallby, "Newton (East)" Newton
-		$plain = static fn (string $s): string => mb_strtolower(trim((string)preg_replace('/\s*\([^)]*\)/', '', explode(',', $s)[0])));
-		$wanted = $plain($name);
+	public static function matches(string $body, ?array $near): array {
+		// Flat is close enough over these distances
+		$km = static fn (array $a, float $lat, float $lon): float => 111.2 * hypot($a['lat'] - $lat, ($a['lon'] - $lon) * cos(deg2rad($lat)));
 		$results = json_decode($body, true);
-		$first = null;
-		$closest = null;
-		$distance = (float)self::NEAR_KM;
+		$close = [];
+		$others = [];
 		foreach (is_array($results) ? $results : [] as $result) {
-			$names = [$result['name'] ?? '', ...array_values($result['namedetails'] ?? [])];
-			$called = array_filter($names, static fn ($n) => is_string($n) && $plain($n) === $wanted);
-			if ($wanted === '' || $called === [] || !is_numeric($result['lat'] ?? null) || !is_numeric($result['lon'] ?? null)) {
+			$name = $result['name'] ?? null;
+			if (!is_string($name) || $name === '' || !is_numeric($result['lat'] ?? null) || !is_numeric($result['lon'] ?? null)) {
 				continue;
 			}
-			$found = ['lat' => round((float)$result['lat'], 5), 'lon' => round((float)$result['lon'], 5)];
-			$first ??= $found;
-			if ($near !== null) {
-				// Flat is close enough over these distances
-				$km = 111.2 * hypot($found['lat'] - $near[0], ($found['lon'] - $near[1]) * cos(deg2rad($near[0])));
-				if ($km <= $distance) {
-					[$closest, $distance] = [$found, $km];
-				}
+			$address = is_array($result['address'] ?? null) ? $result['address'] : [];
+			$town = $address['city'] ?? $address['town'] ?? $address['municipality'] ?? null;
+			$where = array_unique(array_filter(
+				[$address['county'] ?? null, $address['state'] ?? null, $address['country'] ?? null],
+				static fn ($part) => is_string($part) && $part !== '' && $part !== $name,
+			));
+			$found = [
+				'lat' => round((float)$result['lat'], 5),
+				'lon' => round((float)$result['lon'], 5),
+				'name' => mb_substr(is_string($town) && $town !== $name ? "$name, $town" : $name, 0, EntryService::MAX_PLACE_LENGTH),
+				'detail' => implode(', ', $where),
+			];
+			$distance = $near === null ? INF : $km($found, $near[0], $near[1]);
+			if ($distance <= self::NEAR_KM) {
+				$close[] = [$distance, $found];
+			} else {
+				$others[] = $found;
 			}
 		}
-		return $closest ?? $first;
+		usort($close, static fn (array $a, array $b) => $a[0] <=> $b[0]);
+
+		$offered = [];
+		foreach ([...array_column($close, 1), ...$others] as $found) {
+			// The service knows a town also as municipality and as district
+			$first = static fn (string $s): string => mb_strtolower(trim(explode(',', $s)[0]));
+			foreach ($offered as $other) {
+				if ($first($other['name']) === $first($found['name']) && $km($other, $found['lat'], $found['lon']) < self::SAME_KM) {
+					continue 2;
+				}
+			}
+			$offered[] = $found;
+			if (count($offered) === self::OFFERED) {
+				break;
+			}
+		}
+		return $offered;
 	}
 
 	/**

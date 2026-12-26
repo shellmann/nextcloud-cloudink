@@ -75,10 +75,10 @@ class PlaceController extends Controller {
 		return new JSONResponse(['name' => $this->placeNames->of((float)$lat, (float)$lon, $language)]);
 	}
 
-	/** Where the village or town with a typed name is */
+	/** The villages and towns a typed name may mean */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 3600)]
-	public function position(mixed $name = null, mixed $lat = null, mixed $lon = null): JSONResponse {
+	public function search(mixed $name = null, mixed $lat = null, mixed $lon = null): JSONResponse {
 		if ($this->userId === null) {
 			return new JSONResponse(['error' => 'Not authenticated'], Http::STATUS_UNAUTHORIZED);
 		}
@@ -92,16 +92,8 @@ class PlaceController extends Controller {
 		$near = is_numeric($lat) && is_numeric($lon) && abs((float)$lat) <= 90 && abs((float)$lon) <= 180
 			? [(float)$lat, (float)$lon]
 			: null;
-		$around = $near;
-		if ($around === null) {
-			// Without any place yet: the region of the user's time zone
-			$zone = $this->settings->timeZone($this->userId)->getLocation();
-			if ($zone !== false && $zone['country_code'] !== '??') {
-				$around = [$zone['latitude'], $zone['longitude']];
-			}
-		}
 		$language = substr($this->l10n->getLanguageCode(), 0, 2);
-		return new JSONResponse(['position' => $this->placeNames->find($name, $near, $around, $language)]);
+		return new JSONResponse(['places' => $this->placeNames->search($name, $near, $language)]);
 	}
 
 	/** Look up and keep the weather of a day with a place */

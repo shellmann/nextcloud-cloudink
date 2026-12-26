@@ -10,8 +10,28 @@
 				maxlength="120"
 				:placeholder="t('cloudink', 'Where were you?')"
 				:aria-label="t('cloudink', 'Place')"
-				@change="setName(typed)"
+				:aria-describedby="searchable ? 'cloudink-place-hint' : undefined"
+				:enterkeyhint="searchable ? 'search' : 'done'"
+				@blur="leave"
 				@keydown.enter="done">
+			<!-- Places written down before, without asking anyone. They keep the
+				focus in the field, so that a half typed name is not taken. -->
+			<fieldset
+				v-if="own.length"
+				ref="own"
+				class="place__suggestions place__own"
+				@focusout="leaveOwn">
+				<legend>{{ t('cloudink', 'Your places') }}</legend>
+				<button
+					v-for="known in own"
+					:key="`${known.name},${known.lat},${known.lon}`"
+					type="button"
+					class="place__suggestion"
+					@mousedown.prevent
+					@click="take(known)">
+					<span class="place__suggestion-name">📍 {{ known.name }}</span>
+				</button>
+			</fieldset>
 			<button
 				v-if="canLocate"
 				type="button"
@@ -39,6 +59,9 @@
 				@click="done">
 				{{ t('cloudink', 'Done') }}
 			</button>
+			<p v-if="searchable" id="cloudink-place-hint" class="place__hint">
+				{{ t('cloudink', 'Press Enter to see suggestions.') }}
+			</p>
 		</template>
 		<button
 			v-else-if="!modelValue"
@@ -60,6 +83,7 @@
 			</span>
 			<button
 				v-if="!editing && modelValue"
+				ref="change"
 				type="button"
 				class="lb-pill place__change"
 				:aria-label="t('cloudink', 'Change place')"
@@ -68,6 +92,26 @@
 			</button>
 		</p>
 		<span class="place__status" role="status">{{ status }}</span>
+
+		<!-- A typed name may be several places: the user says which one -->
+		<fieldset v-if="suggestions.length" class="place__suggestions place__search">
+			<legend>{{ t('cloudink', 'Which place do you mean?') }}</legend>
+			<button
+				v-for="suggestion in suggestions"
+				:key="`${suggestion.lat},${suggestion.lon}`"
+				type="button"
+				class="place__suggestion"
+				@click="take(suggestion)">
+				<span class="place__suggestion-name">📍 {{ suggestion.name }}</span>
+				<span class="place__suggestion-detail">{{ suggestion.detail }}</span>
+			</button>
+			<button
+				type="button"
+				class="lb-pill"
+				@click="suggestions = []">
+				{{ t('cloudink', 'Only keep the name') }}
+			</button>
+		</fieldset>
 
 		<PlacePicker
 			v-if="picking"
@@ -80,13 +124,10 @@
 <script>
 import { t } from '@nextcloud/l10n'
 import { defineAsyncComponent } from 'vue'
-import { fetchPlaceName, fetchPlacePosition, fetchPlaces } from '../api.js'
+import { fetchPlaceName, fetchPlaces, searchPlaces } from '../api.js'
 import { useSettingsStore } from '../stores/settings.js'
-import { canLocate, currentPosition, distanceKm, newestPlace, samePosition } from '../utils/places.js'
+import { canLocate, currentPosition, matchingPlaces, newestPlace, samePosition } from '../utils/places.js'
 import { describeWeather } from '../utils/weather.js'
-
-/** Within this distance the position of a day is more exact than that of a town's name */
-const SAME_AREA_KM = 5
 
 export default {
 	name: 'DayPlace',
@@ -112,11 +153,24 @@ export default {
 	emits: ['update:modelValue'],
 
 	data() {
-		return { editing: false, locating: false, picking: false, naming: false, status: '', typed: '' }
+		return { editing: false, locating: false, picking: false, naming: false, status: '', typed: '', suggestions: [], places: null }
 	},
 
 	computed: {
 		canLocate,
+
+		// Whether typed names can be looked up, which the map's permission covers
+		searchable() {
+			return useSettingsStore().map
+		},
+
+		// Own places for what is being typed; none for the name the day has
+		own() {
+			const typed = this.typed.trim()
+			return this.editing && typed !== (this.modelValue?.name ?? '')
+				? matchingPlaces(this.places ?? [], typed)
+				: []
+		},
 
 		hasPosition() {
 			return this.modelValue?.lat !== undefined
@@ -170,7 +224,28 @@ export default {
 		open() {
 			this.typed = this.latest?.name ?? ''
 			this.editing = true
+			this.loadPlaces()
 			this.$nextTick(() => this.$refs.name?.focus())
+		},
+
+		async loadPlaces() {
+			if (!this.places) {
+				this.places = await fetchPlaces().catch(() => null)
+			}
+			return this.places ?? []
+		},
+
+		// Leaving the field takes the name, unless the way leads to an own place
+		leave({ relatedTarget }) {
+			if (!this.$refs.own?.contains(relatedTarget)) {
+				this.setName(this.typed)
+			}
+		},
+
+		leaveOwn({ relatedTarget }) {
+			if (relatedTarget !== this.$refs.name && !this.$refs.own?.contains(relatedTarget)) {
+				this.setName(this.typed)
+			}
 		},
 
 		update(place) {
@@ -189,58 +264,66 @@ export default {
 				delete place.name
 			}
 			this.status = ''
+			this.suggestions = []
 			this.update(place.name || place.lat !== undefined ? place : null)
-			this.findPosition()
+			this.suggest()
 		},
 
 		done() {
 			this.setName(this.typed)
 			// Also for a name that was saved without a position
 			if (this.latest?.lat === undefined) {
-				this.findPosition()
+				this.suggest()
 			}
 			this.editing = false
 		},
 
-		// A typed name of a village or town takes the pin, and with it the weather, there
-		async findPosition() {
+		// Offers the villages and towns a typed name may mean
+		async suggest() {
 			const before = this.latest
 			const name = before?.name
 			// The same service as the map
-			if (!name || !useSettingsStore().map || this.finding === name) {
+			if (!name || !useSettingsStore().map || this.searching === name) {
 				return
 			}
-			this.finding = name
+			this.searching = name
 			try {
 				const near = before.lat !== undefined
 					? before
-					: newestPlace(await fetchPlaces().catch(() => []))
-				const found = await fetchPlacePosition(name, near)
-				const now = this.latest
+					: newestPlace(await this.loadPlaces())
+				const places = await searchPlaces(name, near)
 				// Meanwhile renamed, moved or left
+				const now = this.latest
 				if (this.gone || now?.name !== name || now.lat !== before.lat || now.lon !== before.lon) {
 					return
 				}
-				if (!found) {
-					if (now.lat === undefined) {
-						this.status = t('cloudink', 'No place is called so. You can choose it on the map.')
-					}
-				} else if (now.lat === undefined || distanceKm(now, found) > SAME_AREA_KM) {
-					this.update({ ...now, ...found })
-					this.status = t('cloudink', 'The pin is now on {name}.', { name }, { escape: false })
+				this.suggestions = places
+				if (places.length === 0 && now.lat === undefined) {
+					this.status = t('cloudink', 'No place is called so. You can choose it on the map.')
 				}
 			} catch (e) {
-				console.error('Cloudink: no position for the name', e)
+				console.error('Cloudink: no places for the name', e)
 			} finally {
-				if (this.finding === name) {
-					this.finding = null
+				if (this.searching === name) {
+					this.searching = null
 				}
 			}
+		},
+
+		// The pin, and with it the weather, goes to the chosen place
+		take({ lat, lon, name }) {
+			this.suggestions = []
+			this.status = ''
+			this.editing = false
+			this.typed = name
+			this.update({ lat, lon, name, auto: false })
+			this.$nextTick(() => this.$refs.change?.focus())
 		},
 
 		remove() {
 			this.editing = false
 			this.status = ''
+			this.suggestions = []
 			this.update(null)
 		},
 
@@ -271,6 +354,7 @@ export default {
 				&& before?.name
 			const place = { ...position, ...(own && { name: own, auto: false }) }
 			this.status = ''
+			this.suggestions = []
 			this.editing = false
 			this.update(place)
 			if (!own) {
@@ -317,6 +401,52 @@ export default {
 	border-radius: 999px;
 	background: var(--j-surface);
 	color: var(--j-text);
+}
+
+.place__suggestions {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 6px;
+	width: 100%;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.place__hint {
+	width: 100%;
+	margin: 0;
+	font-size: 13px;
+	color: var(--j-text-soft);
+}
+
+.place__suggestions legend {
+	margin-bottom: 6px;
+	color: var(--j-text-soft);
+}
+
+.cloudink .place__suggestion {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	width: 100%;
+	margin: 0;
+	padding: 6px 14px;
+	border-radius: 12px;
+	background: var(--j-surface);
+	color: var(--j-text);
+	text-align: start;
+}
+
+.place__suggestion-name {
+	font-weight: 700;
+}
+
+.place__suggestion-detail {
+	font-weight: normal;
+	font-size: 13px;
+	color: var(--j-text-soft);
 }
 
 .place__summary {

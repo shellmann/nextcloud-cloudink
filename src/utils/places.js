@@ -10,6 +10,37 @@ export function newestPlace(places) {
 }
 
 /**
+ * Places of other days whose name contains what is typed: those that start with
+ * it first, then the latest. The same place is offered once.
+ *
+ * @param {Array<{date: string, lat: number, lon: number, name: string}>} places of days
+ * @param {string} typed so far
+ * @return {Array<{date: string, lat: number, lon: number, name: string}>} at most three
+ */
+export function matchingPlaces(places, typed) {
+	const wanted = typed.trim().toLocaleLowerCase()
+	if (!wanted) {
+		return []
+	}
+	const lower = (place) => (place.name ?? '').toLocaleLowerCase()
+	const found = places
+		.filter((place) => lower(place).includes(wanted))
+		.sort((a, b) => lower(b).startsWith(wanted) - lower(a).startsWith(wanted) || b.date.localeCompare(a.date))
+	// "Smallby" and "Smallby, Greatby" are one village
+	const village = (place) => lower(place).split(',')[0].trim()
+	const offered = []
+	for (const place of found) {
+		// About ten kilometres: further apart, two places may share a name
+		const known = offered.some((other) => village(other) === village(place)
+			&& Math.abs(other.lat - place.lat) < 0.1 && Math.abs(other.lon - place.lon) < 0.15)
+		if (!known && offered.push(place) === 3) {
+			break
+		}
+	}
+	return offered
+}
+
+/**
  * The map is off by a pixel or so: about ten metres are still the same spot.
  *
  * @param {?{lat?: number, lon?: number}} a first position
@@ -19,18 +50,6 @@ export function newestPlace(places) {
 export function samePosition(a, b) {
 	return a?.lat !== undefined && b?.lat !== undefined
 		&& Math.abs(a.lat - b.lat) < 1e-4 && Math.abs(a.lon - b.lon) < 1e-4
-}
-
-/**
- * Flat, which is close enough within one region.
- *
- * @param {{lat: number, lon: number}} a first position
- * @param {{lat: number, lon: number}} b second position
- * @return {number} distance in kilometres
- */
-export function distanceKm(a, b) {
-	const east = (a.lon - b.lon) * Math.cos(a.lat * Math.PI / 180)
-	return 111.2 * Math.hypot(a.lat - b.lat, east)
 }
 
 /**
