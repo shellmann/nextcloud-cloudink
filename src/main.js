@@ -5,7 +5,6 @@ import App from './App.vue'
 import router from './router.js'
 import { announce } from './utils/tabs.js'
 
-import '@nextcloud/dialogs/style.css'
 import './styles/fonts.scss'
 import './styles/theme.scss'
 

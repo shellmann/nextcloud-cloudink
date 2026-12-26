@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - A village is named with its town, like "Smallby, Greatby"
 - A new pin brings its own name; a typed name stays with the spot it was given for
+- Messages appear at the bottom left, in the new accessible form from Nextcloud
 
 ### Fixed
 - Inside a town, the name of a nearby village was given to the place

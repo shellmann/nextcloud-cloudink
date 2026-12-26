@@ -6,5 +6,7 @@ export default defineConfig({
 	test: {
 		environment: 'jsdom',
 		include: ['tests/js/**/*.spec.js'],
+		// These load their own stylesheets, which only Vite understands, not Node
+		server: { deps: { inline: [/@nextcloud\/(dialogs|vue)/] } },
 	},
 })
