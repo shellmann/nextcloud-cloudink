@@ -409,6 +409,21 @@ async function lock(a, b) {
 	check('an administrator can remove it with occ', after.data.enabled === false, after)
 }
 
+/** What the page is told: whether to open the welcome tour, and the version */
+async function pageState(who, name) {
+	const html = await (await who.raw('/apps/cloudink/')).text()
+	const value = html.match(new RegExp(`id="initial-state-cloudink-${name}" value="([^"]*)"`))?.[1]
+	return value === undefined ? undefined : JSON.parse(Buffer.from(value, 'base64').toString())
+}
+
+async function welcomeTour(fresh, writer) {
+	check('somebody new gets the welcome tour', (await pageState(fresh, 'tour')) === true)
+	const seen = await fresh.call('/tour', { method: 'PUT' })
+	check('but not again once it was closed', seen.status === 200 && (await pageState(fresh, 'tour')) === false, seen)
+	check('nor does who has written already', (await pageState(writer, 'tour')) === false)
+	check('the page knows the version of the app', /^\d+\.\d+\.\d+$/.test(await pageState(fresh, 'version')))
+}
+
 async function privacy(a) {
 	const unknown = (await a.call('/privacy')).data
 	check('unknown until the administrator says otherwise', Object.values(unknown.declared).every((state) => state === 'unknown'), unknown)
@@ -431,13 +446,13 @@ console.log(`Setting up an empty Nextcloud on ${SERVER} ...`)
 try {
 	await start()
 	const people = []
-	for (const name of ['a', 'b', 'c', 'd']) {
+	for (const name of ['a', 'b', 'c', 'd', 'e']) {
 		const uid = `cloudink-it-${name}`
 		const password = randomBytes(24).toString('base64url')
 		occ(['user:add', '--password-from-env', uid], { OC_PASS: password })
 		people.push(await account(uid, password))
 	}
-	const [a, b, c, d] = people
+	const [a, b, c, d, e] = people
 	await uploads(a)
 	await sharedFolder(c, d)
 	await fullStorage(c)
@@ -448,6 +463,7 @@ try {
 	await privacy(a)
 	await calendarEvents({ server: SERVER, occ, check }, a, b)
 	await dayPhotos({ server: SERVER, check }, a, b)
+	await welcomeTour(e, a)
 } finally {
 	if (KEEP) {
 		console.log(`The test instance stays on ${SERVER}, administrator admin with the password ${SECRET}`)

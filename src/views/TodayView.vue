@@ -110,13 +110,14 @@
 
 				<MoodPicker
 					v-if="settings.mood"
+					data-tour="mood"
 					:modelValue="day.mood"
 					:word="day.moodWord"
 					:class="{ today__loading: day.loading }"
 					@update:modelValue="day.set({ mood: $event })"
 					@update:word="day.set({ moodWord: $event })" />
 
-				<div class="today__paper" :class="{ today__loading: day.loading, 'today__paper--saved': justSaved }">
+				<div class="today__paper" data-tour="paper" :class="{ today__loading: day.loading, 'today__paper--saved': justSaved }">
 					<div class="today__ask">
 						<p class="today__question">
 							<span aria-hidden="true">💡</span>
@@ -198,6 +199,7 @@
 				<ActivityPicker
 					v-if="settings.askActivities"
 					:key="`activities:${date}`"
+					data-tour="extras"
 					:modelValue="day.activities"
 					:class="{ today__loading: day.loading }"
 					@update:modelValue="day.set({ activities: $event })" />
@@ -205,11 +207,12 @@
 				<DayPlace
 					v-if="settings.places && !day.loading"
 					:key="date"
+					data-tour="extras"
 					:modelValue="day.place"
 					:weather="day.weather"
 					@update:modelValue="day.set({ place: $event })" />
 
-				<DayAttachments v-if="!day.loading" :date="date" />
+				<DayAttachments v-if="!day.loading" data-tour="extras" :date="date" />
 			</template>
 		</div>
 

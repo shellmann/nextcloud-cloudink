@@ -82,6 +82,27 @@ describe('where photos come from', () => {
 		expect(await takenPhotos('2026-12-21', true)).toMatchObject({ photos: [{ id: 9, name: '9.jpg' }], failed: true })
 	})
 
+	it('says nothing when no folder has been chosen in Memories yet', async () => {
+		const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+		const notSetUp = { response: { status: 404, data: { message: 'Not found (Timeline root folder not found: /someone/files/_empty_)' } } }
+		vi.mocked(fetchMemoriesDays).mockRejectedValue(notSetUp)
+		vi.mocked(fetchMemoriesDay).mockRejectedValue(notSetUp)
+		vi.mocked(fetchPhotos).mockResolvedValue([])
+		vi.mocked(fetchDayPhotos).mockResolvedValue({ photos: [{ id: 9, name: '9.jpg' }], more: 0 })
+		vi.mocked(fetchJournal).mockResolvedValue({ days: [] })
+		expect((await earlierPhotos('2026-12-21', true)).failed).toBe(false)
+		expect(await takenPhotos('2026-12-21', true)).toMatchObject({ photos: [{ id: 9, name: '9.jpg' }], failed: false })
+		expect((await journalPages(true)({ before: '' })).failed).toBe(false)
+		expect(logged).not.toHaveBeenCalled()
+	})
+
+	it.each(['Gone', '_empty_photos', 'Photos/_empty_'])('says so when the chosen folder "%s" is gone', async (folder) => {
+		vi.spyOn(console, 'error').mockImplementation(() => {})
+		vi.mocked(fetchMemoriesDay).mockRejectedValue({ response: { status: 404, data: { message: `Not found (Timeline root folder not found: /someone/files/${folder})` } } })
+		vi.mocked(fetchDayPhotos).mockResolvedValue({ photos: [], more: 0 })
+		expect((await takenPhotos('2026-12-21', true)).failed).toBe(true)
+	})
+
 	it('searches the photo folder when Memories answers in another form', async () => {
 		vi.mocked(fetchMemoriesDays).mockResolvedValue([{ id: dayId('2025-12-21'), files: 3 }])
 		vi.mocked(fetchMemoriesDay).mockResolvedValue([{ id: 1 }])

@@ -2,7 +2,9 @@
 // No tinted text or surfaces, and yellow and orange are never darkened – both
 // turn brown. Light by default; dark when Nextcloud's theme is dark, or when
 // it follows the system and the system is dark.
-.cloudink {
+// Dialogs are put outside of the app's own element
+.cloudink,
+.cloudink-dialog {
 	--j-bg: #F7F7F9;
 	--j-surface: #FFFFFF;
 	--j-surface-soft: #EEEEF3;
@@ -58,12 +60,14 @@
 	--j-mood-mix: 36%;
 }
 
-body[data-themes*='dark'] .cloudink {
+body[data-themes*='dark'] .cloudink,
+body[data-themes*='dark'] .cloudink-dialog {
 	@include cloudink-dark;
 }
 
 @media (prefers-color-scheme: dark) {
-	body:not([data-themes*='light']):not([data-themes*='dark']) .cloudink {
+	body:not([data-themes*='light']):not([data-themes*='dark']) .cloudink,
+	body:not([data-themes*='light']):not([data-themes*='dark']) .cloudink-dialog {
 		@include cloudink-dark;
 	}
 }
@@ -145,4 +149,15 @@ body[data-themes*='dark'] .cloudink {
 		animation: none !important;
 		transition: none !important;
 	}
+}
+
+// Buttons in the Cloudink accent instead of Nextcloud blue
+.cloudink-dialog {
+	font-family: var(--j-font-ui);
+	--color-primary-element: var(--j-accent);
+	--color-primary-element-hover: var(--j-accent);
+	--color-primary-element-text: var(--j-accent-text);
+	--color-primary-element-light: var(--j-accent-soft);
+	--color-primary-element-light-hover: var(--j-accent-soft);
+	--color-primary-element-light-text: var(--j-accent-soft-text);
 }

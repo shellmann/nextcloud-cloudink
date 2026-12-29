@@ -17,7 +17,7 @@
 | --- | --- |
 | ![Statistik](screenshots/statistics.png) | ![Karte](screenshots/map.png) |
 
-Außerdem: [Ein Tag im Jahr](screenshots/one-day-a-year.png). Die Screenshots zeigen erfundene Daten.
+Außerdem: [Ein Tag im Jahr](screenshots/one-day-a-year.png) und [die Einführung](screenshots/tour.png). Die Screenshots zeigen erfundene Daten.
 
 Ein Eintrag pro Tag, Stimmung 1–5 mit einem Wort, Frage des Tages, Vorlagen, Eintragsliste, Kalender mit Fotos, Fotoübersicht, Suche, „An diesem Tag“, [„Ein Tag im Jahr“](https://www.suhrkamp.de/buch/christa-wolf-ein-tag-im-jahr-t-9783518460078) (nach Christa Wolf), Stimmungskurve und Statistik, tägliche
 Erinnerung, Fotos, Export und Import, Fokusmodus und Einstellungen. Dazu Aktivitäten, eigene
@@ -128,8 +128,10 @@ nicht zum Tag. Verlinkt ist Memories' Seite „An diesem Tag“.
   Nach einem Ordnerwechsel bleiben ältere Dateien im alten Ordner und werden weiter angezeigt.
 - Eine Sprachnotiz liegt nach der Aufnahme im Browser (IndexedDB), bis der Server sie hat.
 - Aufnehmen und Standort bestimmen erlaubt der Browser nur über https (oder auf localhost).
-- Kalendertermine kommen aus dem CalDAV-Backend von Nextcloud (`lib/Day/CalendarDay.php`): eigene und
-  geteilte Kalender, Abonnements und von anderen Servern geteilte Kalender.
+- Kalendertermine kommen über die öffentlichen Kalender-Schnittstellen von Nextcloud
+  (`lib/Day/CalendarDay.php`): eigene und geteilte Kalender, Abonnements und von anderen Servern
+  geteilte Kalender. **Einschränkung:** In abonnierten Kalendern und Kalendern anderer Server wird eine
+  Uhrzeit ohne Zeitzone als UTC gelesen; der Termin kann dann zu anderer Stunde oder am Nachbartag stehen.
 - MovieDB: der Browser fragt die App selbst (`GET /apps/moviedb/api/watched/{Datum}`, ab MovieDB 1.16).
   Cloudink liest keine Tabellen anderer Apps. Ältere Versionen: es erscheinen keine Filme.
 

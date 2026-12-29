@@ -17,7 +17,7 @@
 | --- | --- |
 | ![Statistics](screenshots/statistics.png) | ![Map](screenshots/map.png) |
 
-See also [One day a year](screenshots/one-day-a-year.png). The screenshots show invented data.
+See also [One day a year](screenshots/one-day-a-year.png) and [the welcome tour](screenshots/tour.png). The screenshots show invented data.
 
 One entry per day, mood from 1 to 5 with one word, a question of the day, writing prompts, a list
 of entries, a calendar with photos, a photo overview, search, "On this day",
@@ -150,8 +150,10 @@ There is deliberately no link to a single day in Memories: `#day/…` mostly did
   written day. After changing the folder, older files stay where they are and are still shown.
 - A voice note stays in the browser (IndexedDB) after recording until the server has it.
 - The browser allows recording and locating only over https (or on localhost).
-- Calendar events come from the CalDAV backend of Nextcloud (`lib/Day/CalendarDay.php`): own and
-  shared calendars, subscriptions and calendars shared from other servers.
+- Calendar events come from Nextcloud's public calendar interfaces (`lib/Day/CalendarDay.php`): own
+  and shared calendars, subscriptions and calendars shared from other servers. **Limitation:** in
+  subscribed calendars and calendars of other servers, a time stored without a time zone is read as
+  UTC, so it can show at another hour or on the neighbouring day.
 - MovieDB: the browser asks the app itself (`GET /apps/moviedb/api/watched/{date}`, MovieDB 1.16 or
   newer). Cloudink reads no tables of other apps. With older versions no films appear.
 

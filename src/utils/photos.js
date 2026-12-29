@@ -6,6 +6,24 @@ const PER_DAY = 8
 /** So that one request to Memories does not get too large */
 const DAYS_PER_REQUEST = 10
 
+/** The folder Memories names while none is chosen: exactly this one */
+const NO_FOLDER_YET = /\/files\/_empty_\/?\)?$/
+
+/**
+ * Memories answers like this until somebody has chosen a folder in it. That is
+ * no failure: the photo folder of Cloudink is searched, without a word.
+ *
+ * @param {object} error of a request to Memories
+ * @return {boolean} whether it failed for another reason, which is then logged
+ */
+function failedToAsk(error) {
+	if (error?.response?.status === 404 && NO_FOLDER_YET.test(error.response.data?.message)) {
+		return false
+	}
+	console.error('Cloudink: could not ask Memories, searching the photo folder instead', error)
+	return true
+}
+
 /**
  * @param {string} date 'YYYY-MM-DD'
  * @param {number} [count] how many files Memories says the day has
@@ -27,19 +45,19 @@ async function memoriesDay(date, count) {
 
 /**
  * @param {string[]} dates the days, newest first
- * @return {Promise<?object[]>} those Memories has files for; null when it cannot
- * answer, e.g. because no folder is set up in it
+ * @return {Promise<{found: ?object[], failed: boolean}>} `found`: the days Memories
+ * has files for, null when it cannot answer
  */
 async function fromMemories(dates) {
 	try {
 		// The short list of all days first, so that only days with files are asked for
 		const counts = readDays(await fetchMemoriesDays())
-		return await Promise.all(dates
+		const found = await Promise.all(dates
 			.filter((date) => counts.get(dayId(date)) > 0)
 			.map((date) => memoriesDay(date, counts.get(dayId(date)))))
+		return { found, failed: false }
 	} catch (e) {
-		console.error('Cloudink: could not ask Memories, searching the photo folder instead', e)
-		return null
+		return { found: null, failed: failedToAsk(e) }
 	}
 }
 
@@ -92,9 +110,9 @@ function combine(attached, found) {
  * photos, whether Memories knew some, and whether it was asked in vain
  */
 export async function earlierPhotos(date, useMemories) {
-	const found = useMemories ? await fromMemories(earlierYears(date)) : null
+	const { found, failed } = useMemories ? await fromMemories(earlierYears(date)) : { found: null, failed: false }
 	if (found === null) {
-		return { days: await fetchPhotos(date), memories: false, failed: useMemories }
+		return { days: await fetchPhotos(date), memories: false, failed }
 	}
 	const days = combine(await orNone(fetchPhotos(date, { folder: false })), found)
 	return { days, memories: found.some((day) => day.photos.length > 0), failed: false }
@@ -111,17 +129,18 @@ export async function earlierPhotos(date, useMemories) {
  */
 export async function takenPhotos(date, useMemories) {
 	let found = null
+	let failed = false
 	if (useMemories) {
 		try {
 			found = await memoriesDay(date)
 		} catch (e) {
-			console.error('Cloudink: could not ask Memories, searching the photo folder instead', e)
+			failed = failedToAsk(e)
 		}
 	}
 	if (found === null) {
 		// The server leaves the attached ones out itself
 		const { photos, more } = await fetchDayPhotos(date)
-		return { photos, more, truncated: false, failed: useMemories }
+		return { photos, more, truncated: false, failed }
 	}
 	const attached = found.photos.length ? await orNone(fetchAttachments(date)) : []
 	const known = new Set(attached.map((file) => file.id))
@@ -149,7 +168,7 @@ export async function allPhotos(date, shown, useMemories) {
 		try {
 			found = await memoriesDay(date)
 		} catch (e) {
-			console.error('Cloudink: could not ask Memories, searching the photo folder instead', e)
+			failedToAsk(e)
 		}
 	}
 	const others = found ? found.photos : (await fetchDayPhotos(date, { all: true })).photos
@@ -207,10 +226,10 @@ export function journalPages(useMemories, request = fetchJournal) {
 			}
 			return { days: withMemories(days, found), next }
 		} catch (e) {
-			console.error('Cloudink: could not ask Memories, searching the photo folder instead', e)
+			const failed = failedToAsk(e)
 			// Ask again next time, it may answer then
 			counts = null
-			return { ...await request(page), failed: true }
+			return { ...await request(page), failed }
 		}
 	}
 }

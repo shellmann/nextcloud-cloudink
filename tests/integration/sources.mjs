@@ -84,10 +84,23 @@ export async function calendarEvents({ server, occ, check }, a, b) {
 	await add('night-train', timed('Night train', '20230614T220000', '20230615T020000'))
 	await add('therapy', timed('Therapy', '20230615T120000', '20230615T130000', 'CLASS:PRIVATE'))
 	await add('call', ['SUMMARY:Call', 'DTSTART:20230615T150000Z', 'DURATION:PT1H'])
+	// Without a zone a time means the same on every clock: in Berlin too
+	const floating = (summary, start, end, ...more) => [`SUMMARY:${summary}`, `DTSTART:${start}`, `DTEND:${end}`, ...more]
+	await add('floating-noon', floating('No zone', '20230615T110000', '20230615T113000'))
+	await add('floating-late', floating('No zone, late', '20230615T233000', '20230615T235000'))
+	await add('floating-early', floating('No zone, the day before', '20230614T233000', '20230614T235000'))
+	await add('floating-weekly', floating('No zone, weekly', '20230601T070000', '20230601T073000', 'RRULE:FREQ=WEEKLY'))
+
+	// The stored form is looked for by uid: many may sort before the wanted one
+	for (let i = 0; i < 230; i++) {
+		await add(`series-${String(i).padStart(4, '0')}`, timed('Long ago', '20220105T100000', '20220105T110000'))
+	}
+	await add('series-1', floating('No zone, behind many', '20230615T234500', '20230615T235900'))
 
 	await addCalendar(server, b, 'ours')
 	await addEvent(server, b, 'ours', 'team', timed('Team', '20230615T130000', '20230615T133000'))
 	await addEvent(server, b, 'ours', 'private', timed('Their private', '20230615T150000', '20230615T160000', 'CLASS:PRIVATE'))
+	await addEvent(server, b, 'ours', 'shared-floating', floating('Team without zone', '20230615T160000', '20230615T163000'))
 	await addEvent(server, b, 'ours', 'busy', timed('Their confidential', '20230615T160000', '20230615T170000', 'CLASS:CONFIDENTIAL'))
 	await request(server, b, `/remote.php/dav/calendars/${b.uid}/ours/`, 'POST', `<?xml version="1.0"?>
 		<o:share xmlns:d="DAV:" xmlns:o="http://owncloud.org/ns"><o:set><d:href>principal:principals/users/${a.uid}</d:href></o:set></o:share>`,
@@ -99,15 +112,20 @@ export async function calendarEvents({ server, occ, check }, a, b) {
 	const expected = [
 		'all day Holiday',
 		'all day Night train',
+		'07:00 No zone, weekly',
 		'09:30 Run, later',
 		'10:00 Dentist',
+		'11:00 No zone',
 		'12:00 Therapy',
 		'13:00 Team',
 		'14:00 Choir',
+		'16:00 Team without zone',
 		'17:00 Call',
 		'18:00 Feed',
+		'23:30 No zone, late',
+		'23:45 No zone, behind many',
 	]
-	check('the day lists own, recurring, shared and subscribed events at their times', JSON.stringify(events) === JSON.stringify(expected), events)
+	check('the day lists own, recurring, shared and subscribed events at their times, with and without a time zone', JSON.stringify(events) === JSON.stringify(expected), events)
 }
 
 /** A one pixel JPEG that says when it was taken, as a camera writes it */

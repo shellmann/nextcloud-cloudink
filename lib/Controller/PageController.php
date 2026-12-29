@@ -8,7 +8,9 @@ use OCA\Cloudink\AppInfo\Application;
 use OCA\Cloudink\Service\LockService;
 use OCA\Cloudink\Service\ServiceAddresses;
 use OCA\Cloudink\Service\SettingsService;
+use OCA\Cloudink\Service\TourService;
 use OCA\Text\Event\LoadEditor;
+use OCP\App\IAppManager;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
@@ -31,6 +33,8 @@ class PageController extends Controller {
 		private SettingsService $settings,
 		private ServiceAddresses $addresses,
 		private LockService $lock,
+		private TourService $tour,
+		private IAppManager $appManager,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -49,6 +53,8 @@ class PageController extends Controller {
 			$this->initialState->provideInitialState('services', $this->addresses->forPage());
 			// Known from the start, so that a locked page never shows anything first
 			$this->initialState->provideInitialState('lock', $this->lock->state($user->getUID()));
+			$this->initialState->provideInitialState('tour', $this->tour->isDue($user->getUID()));
+			$this->initialState->provideInitialState('version', $this->appManager->getAppVersion(Application::APP_ID));
 		}
 		Util::addTranslations(Application::APP_ID);
 		Util::addScript(Application::APP_ID, 'nextcloud-cloudink-main');

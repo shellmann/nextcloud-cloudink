@@ -23,6 +23,7 @@ return [
 		['name' => 'journal#days', 'url' => '/api/journal/days', 'verb' => 'GET'],
 		['name' => 'settings#index', 'url' => '/api/settings', 'verb' => 'GET'],
 		['name' => 'settings#update', 'url' => '/api/settings', 'verb' => 'PUT'],
+		['name' => 'tour#seen', 'url' => '/api/tour', 'verb' => 'PUT'],
 		['name' => 'privacy#index', 'url' => '/api/privacy', 'verb' => 'GET'],
 		['name' => 'lock#show', 'url' => '/api/lock', 'verb' => 'GET'],
 		['name' => 'lock#update', 'url' => '/api/lock', 'verb' => 'PUT'],

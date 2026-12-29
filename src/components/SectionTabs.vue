@@ -1,5 +1,5 @@
 <template>
-	<nav class="section-tabs" :aria-label="label">
+	<nav class="section-tabs" data-tour="tabs" :aria-label="label">
 		<router-link
 			v-for="tab in tabs"
 			:key="tab.name"

@@ -5,6 +5,11 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 10
+    ignore:
+      # @nextcloud/webpack-vue-config allows webpack-cli 6 only: a newer major
+      # version cannot be installed. Remove this once it allows a later one
+      - dependency-name: "webpack-cli"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
     directory: "/"

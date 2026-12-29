@@ -120,6 +120,11 @@ export async function fetchSettings() {
 	return data
 }
 
+/** The welcome tour was closed */
+export async function markTourSeen() {
+	await http.put(base('/tour'))
+}
+
 /**
  * @param {object} settings the settings to change
  * @return {Promise<object>}

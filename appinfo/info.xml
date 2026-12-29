@@ -14,7 +14,8 @@ A calm, cheerful place to write a few lines every day.
 - **Mood**: one tap on five faces, plus one word if you like
 - **Activities**: tap what you did, and see which activities go with good days
 - **Photos and voice notes**: attach them to a day; they stay ordinary files
-- **Also on this day**: your [calendar](https://apps.nextcloud.com/apps/calendar) events and, with the [MovieDB app](https://apps.nextcloud.com/apps/moviedb), what you watched
+- **Also on this day**: your [calendar](https://apps.nextcloud.com/apps/calendar) events and, with the [MovieDB app](https://apps.nextcloud.com/apps/moviedb), what you watched.
+  In subscribed calendars and calendars of other servers, a time stored without a time zone is read as UTC
 - **Place, weather and map**: optional, switched off at first
 - **Your own writing prompts**
 - **On this day**: see what you wrote on the same day in earlier years, with your photos from a folder you choose
@@ -50,7 +51,8 @@ Ein ruhiger, heller Ort für ein paar Zeilen am Tag.
 - **Stimmung**: ein Tipp auf eines von fünf Gesichtern, dazu ein Wort, wenn du magst
 - **Aktivitäten**: antippen, was du gemacht hast, und sehen, was zu guten Tagen gehört
 - **Fotos und Sprachnotizen**: an einen Tag hängen; sie bleiben normale Dateien
-- **Außerdem an diesem Tag**: deine [Kalendertermine](https://apps.nextcloud.com/apps/calendar) und, mit der [MovieDB-App](https://apps.nextcloud.com/apps/moviedb), was du gesehen hast
+- **Außerdem an diesem Tag**: deine [Kalendertermine](https://apps.nextcloud.com/apps/calendar) und, mit der [MovieDB-App](https://apps.nextcloud.com/apps/moviedb), was du gesehen hast.
+  In abonnierten Kalendern und Kalendern anderer Server wird eine Uhrzeit ohne Zeitzone als UTC gelesen
 - **Ort, Wetter und Karte**: auf Wunsch, anfangs ausgeschaltet
 - **Eigene Schreibimpulse**
 - **An diesem Tag**: Was du am selben Tag in früheren Jahren geschrieben hast, mit Fotos aus einem Ordner deiner Wahl
@@ -92,6 +94,7 @@ Ein ruhiger, heller Ort für ein paar Zeilen am Tag.
     <screenshot>https://raw.githubusercontent.com/shellmann/nextcloud-cloudink/main/screenshots/statistics.png</screenshot>
     <screenshot>https://raw.githubusercontent.com/shellmann/nextcloud-cloudink/main/screenshots/map.png</screenshot>
     <screenshot>https://raw.githubusercontent.com/shellmann/nextcloud-cloudink/main/screenshots/one-day-a-year.png</screenshot>
+    <screenshot>https://raw.githubusercontent.com/shellmann/nextcloud-cloudink/main/screenshots/tour.png</screenshot>
     <dependencies>
         <php min-version="8.3"/>
         <nextcloud min-version="35" max-version="35"/>

@@ -1,5 +1,7 @@
 import { getLanguage } from '@nextcloud/l10n'
 
+const REPOSITORY = 'https://github.com/shellmann/nextcloud-cloudink'
+
 // Pages that explain what a name in the app stands for. They are only ever
 // opened by a click, nothing is loaded from them.
 export const LINKS = {
@@ -12,4 +14,9 @@ export const LINKS = {
 	memoriesStore: 'https://apps.nextcloud.com/apps/memories',
 	openMeteo: 'https://open-meteo.com/',
 	openStreetMap: 'https://www.openstreetmap.org/about',
+	documentation: `${REPOSITORY}/blob/main/${getLanguage().startsWith('de') ? 'README.de.md' : 'README.md'}`,
+	source: REPOSITORY,
+	issues: `${REPOSITORY}/issues`,
+	licence: `${REPOSITORY}/blob/main/LICENSE`,
+	appStore: 'https://apps.nextcloud.com/apps/cloudink',
 }

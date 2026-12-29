@@ -9,7 +9,7 @@
 			</router-link>
 		</header>
 
-		<section class="privacy__card">
+		<section class="privacy__card" data-tour="e2e">
 			<h3>{{ t('cloudink', 'Who can read your journal') }}</h3>
 			<p class="privacy__e2e">
 				<strong>{{ t('cloudink', 'Your entries are not end-to-end encrypted.') }}</strong>

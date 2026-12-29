@@ -121,7 +121,7 @@
 			</p>
 		</section>
 
-		<section class="settings__card">
+		<section class="settings__card" data-tour="places">
 			<h3 class="settings__subtitle">
 				{{ t('cloudink', 'Place, weather and map') }}
 			</h3>
@@ -306,6 +306,13 @@
 			<ImportCard />
 		</section>
 
+		<section class="settings__card" data-tour="about">
+			<h3 class="settings__subtitle">
+				{{ t('cloudink', 'About') }}
+			</h3>
+			<AboutCard />
+		</section>
+
 		<PrintSheet v-if="printing?.length" :entries="printing" @done="printing = null" />
 
 		<p class="settings__status">
@@ -323,6 +330,7 @@ import { generateUrl } from '@nextcloud/router'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import ExternalLink from '../components/ExternalLink.vue'
 import PrintSheet from '../components/PrintSheet.vue'
+import AboutCard from '../components/settings/AboutCard.vue'
 import ActivitiesCard from '../components/settings/ActivitiesCard.vue'
 import ImportCard from '../components/settings/ImportCard.vue'
 import TemplatesCard from '../components/settings/TemplatesCard.vue'
@@ -334,7 +342,7 @@ import { services } from '../utils/services.js'
 
 export default {
 	name: 'SettingsView',
-	components: { ActivitiesCard, ExternalLink, ImportCard, NcCheckboxRadioSwitch, PrintSheet, TemplatesCard },
+	components: { AboutCard, ActivitiesCard, ExternalLink, ImportCard, NcCheckboxRadioSwitch, PrintSheet, TemplatesCard },
 
 	data() {
 		return {

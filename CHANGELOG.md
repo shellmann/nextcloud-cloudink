@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Settings › Privacy: who can read your entries, what is encrypted on the server (with what your administrator states, marked as not checked), what is kept in this browser and which services are asked, including the link previews of the editor
 - Removing Cloudink's data from this browser, with a warning about what is not saved yet
+- A short welcome tour for new users that goes from page to page and marks what each step is about; it can be opened again at any time
+- Settings › About with the version, links to documentation, source code and problem reports, and credits
 - An optional PIN lock, asked when Cloudink is opened and after a time without input. It hides the page; it is not encryption
 - A message says whether a change in the settings was saved
 - A warning when you leave a day whose entry is not saved yet
@@ -28,10 +30,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The map says why it closes when it was switched off elsewhere
 - Messages appear at the bottom left, in the new accessible form from Nextcloud
 - Weeks and weekdays in the statistics start on the day your locale starts them
-- Calendar events and photos are read through Nextcloud's public interfaces. An event time that names no time zone is now read as UTC
+- Calendar events and photos are read through Nextcloud's public interfaces. In subscribed calendars and calendars of other servers, an event time that names no time zone is now read as UTC, so it can show at another hour or on the neighbouring day; in your own and shared calendars it is read in your time zone, as before
 - The store description says that there is no end-to-end encryption and that links get previews
 
 ### Fixed
+- "Memories did not answer" was shown to everyone who had not chosen a folder in Memories yet
 - Inside a town, the name of a nearby village was given to the place
 - A place name being typed was overwritten when the weather arrived
 - No weather for a place that was only typed
