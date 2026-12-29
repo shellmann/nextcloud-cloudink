@@ -8,6 +8,7 @@ use OCA\Cloudink\AppInfo\Application;
 use OCA\Cloudink\Service\AttachmentService;
 use OCA\Cloudink\Service\EntryService;
 use OCA\Cloudink\Service\InvalidInputException;
+use OCA\Cloudink\Service\ReceivedRecordings;
 use OCA\Cloudink\Service\SettingsService;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
@@ -25,6 +26,7 @@ class AttachmentController extends Controller {
 		IUserSession $userSession,
 		private AttachmentService $attachments,
 		private SettingsService $settings,
+		private ReceivedRecordings $received,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 		$this->userId = $userSession->getUser()?->getUID();
@@ -47,7 +49,20 @@ class AttachmentController extends Controller {
 			if (filesize($file['tmp_name']) > AttachmentService::MAX_BYTES) {
 				throw new InvalidInputException('file too large');
 			}
-			$this->attachments->add($uid, $folders, $date, (string)$file['name'], fopen($file['tmp_name'], 'rb'));
+			$name = (string)$file['name'];
+			$content = fopen($file['tmp_name'], 'rb');
+			$recording = $this->request->getParam('recording');
+			if (!ReceivedRecordings::isId($recording)) {
+				$this->attachments->add($uid, $folders, $date, $name, $content);
+				return;
+			}
+			// A voice note that arrived before is not stored a second time
+			$this->received->receive(
+				$uid,
+				$recording,
+				(string)hash_file('sha256', $file['tmp_name']),
+				fn (\Closure $note, ?int $earlier) => $this->attachments->add($uid, $folders, $date, $name, $content, $note, $earlier),
+			);
 		});
 	}
 

@@ -5,11 +5,36 @@ import { DAY_LIMIT } from './utils/memories.js'
 const base = (path) => generateUrl(`/apps/cloudink/api${path}`)
 
 /**
+ * The error of a failed request holds all that was sent: text of the journal,
+ * searched words, positions, the PIN or the password. Errors end up in the
+ * console, so only the status and the answer of the server go on.
+ *
+ * @param {Error} error as axios throws it
+ * @throws {Error} always
+ */
+function withoutRequest(error) {
+	const clean = new Error(error.message)
+	if (error.response) {
+		const { status, data } = error.response
+		// For the app to read, not for the console to show: a conflict answers
+		// with the text of the other version. Hence not a plain property
+		clean.response = Object.defineProperty({ status }, 'data', { get: () => data })
+	}
+	throw clean
+}
+
+/** Every request of the app */
+const http = Object.fromEntries(['get', 'put', 'post', 'delete'].map((method) => [
+	method,
+	(...args) => axios[method](...args).catch(withoutRequest),
+]))
+
+/**
  * @param {string} date 'YYYY-MM-DD'
  * @return {Promise<object|null>}
  */
 export async function fetchEntry(date) {
-	const { data } = await axios.get(base(`/entries/${date}`))
+	const { data } = await http.get(base(`/entries/${date}`))
 	return data.entry
 }
 
@@ -22,7 +47,7 @@ export async function fetchEntry(date) {
 export async function saveEntry(date, payload) {
 	// null means "keep" to the server, an empty object removes the place
 	const body = payload.place === null ? { ...payload, place: {} } : payload
-	const { data } = await axios.put(base(`/entries/${date}`), body)
+	const { data } = await http.put(base(`/entries/${date}`), body)
 	return data.entry
 }
 
@@ -32,7 +57,7 @@ export async function saveEntry(date, payload) {
  * @return {Promise<object[]>}
  */
 export async function fetchRange(from, to) {
-	const { data } = await axios.get(base('/entries'), { params: { from, to } })
+	const { data } = await http.get(base('/entries'), { params: { from, to } })
 	return data
 }
 
@@ -46,7 +71,7 @@ export async function fetchRange(from, to) {
  * @return {Promise<{days: object[], next: ?string}>}
  */
 export async function fetchJournal({ before = '', limit = 30, folder = true } = {}) {
-	const { data } = await axios.get(base('/journal'), { params: { before, limit, ...(!folder && { folder: 0 }) } })
+	const { data } = await http.get(base('/journal'), { params: { before, limit, ...(!folder && { folder: 0 }) } })
 	return data
 }
 
@@ -57,7 +82,7 @@ export async function fetchJournal({ before = '', limit = 30, folder = true } = 
  * @return {Promise<{days: object[]}>} these days as the journal lists them
  */
 export async function fetchJournalDays({ dates, folder = true }) {
-	const { data } = await axios.get(base('/journal/days'), { params: { dates: dates.join(','), ...(!folder && { folder: 0 }) } })
+	const { data } = await http.get(base('/journal/days'), { params: { dates: dates.join(','), ...(!folder && { folder: 0 }) } })
 	return data
 }
 
@@ -66,7 +91,7 @@ export async function fetchJournalDays({ dates, folder = true }) {
  * @return {Promise<object[]>}
  */
 export async function fetchOnThisDay(date) {
-	const { data } = await axios.get(base(`/entries/${date}/on-this-day`))
+	const { data } = await http.get(base(`/entries/${date}/on-this-day`))
 	return data
 }
 
@@ -75,7 +100,7 @@ export async function fetchOnThisDay(date) {
  * @return {Promise<{streak: number, total: number}>}
  */
 export async function fetchSummary(today) {
-	const { data } = await axios.get(base('/summary'), { params: { today } })
+	const { data } = await http.get(base('/summary'), { params: { today } })
 	return data
 }
 
@@ -85,7 +110,13 @@ export async function fetchSummary(today) {
  */
 export async function searchEntries(query) {
 	// POST keeps the words out of the server's access log
-	const { data } = await axios.post(base('/search'), { query })
+	const { data } = await http.post(base('/search'), { query })
+	return data
+}
+
+/** @return {Promise<object>} the settings as they are now */
+export async function fetchSettings() {
+	const { data } = await http.get(base('/settings'))
 	return data
 }
 
@@ -94,7 +125,7 @@ export async function searchEntries(query) {
  * @return {Promise<object>}
  */
 export async function saveSettings(settings) {
-	const { data } = await axios.put(base('/settings'), settings)
+	const { data } = await http.put(base('/settings'), settings)
 	return data
 }
 
@@ -102,7 +133,7 @@ export async function saveSettings(settings) {
  * @return {Promise<Array<{date: string, mood: number|null, moodWord: string|null}>>}
  */
 export async function fetchMoods() {
-	const { data } = await axios.get(base('/moods'))
+	const { data } = await http.get(base('/moods'))
 	return data
 }
 
@@ -110,7 +141,7 @@ export async function fetchMoods() {
  * @return {Promise<object[]>} entries of the chosen day of the year, newest first
  */
 export async function fetchAnniversary() {
-	const { data } = await axios.get(base('/anniversary'))
+	const { data } = await http.get(base('/anniversary'))
 	return data
 }
 
@@ -121,7 +152,7 @@ export async function fetchAnniversary() {
  * @return {Promise<Array<{date: string, photos: object[], more: number}>>} photos of earlier years' same day
  */
 export async function fetchPhotos(date, { folder = true } = {}) {
-	const { data } = await axios.get(base(`/entries/${date}/photos`), folder ? undefined : { params: { folder: 0 } })
+	const { data } = await http.get(base(`/entries/${date}/photos`), folder ? undefined : { params: { folder: 0 } })
 	return data
 }
 
@@ -132,7 +163,7 @@ export async function fetchPhotos(date, { folder = true } = {}) {
  * @return {Promise<{photos: object[], more: number}>} photos of the photo folder taken on that day
  */
 export async function fetchDayPhotos(date, { all = false } = {}) {
-	const { data } = await axios.get(base(`/entries/${date}/day-photos`), { params: all ? { all: 1 } : {} })
+	const { data } = await http.get(base(`/entries/${date}/day-photos`), { params: all ? { all: 1 } : {} })
 	return data
 }
 
@@ -142,7 +173,7 @@ export async function fetchDayPhotos(date, { all = false } = {}) {
  * @return {Promise<object[]>} every day with photos, with how many; without the photos
  */
 export async function fetchMemoriesDays() {
-	const { data } = await axios.get(generateUrl('/apps/memories/api/days'), { params: { nopreload: 1 } })
+	const { data } = await http.get(generateUrl('/apps/memories/api/days'), { params: { nopreload: 1 } })
 	return data
 }
 
@@ -151,7 +182,7 @@ export async function fetchMemoriesDays() {
  * @return {Promise<object[]>} the first files of that day, oldest first
  */
 export async function fetchMemoriesDay(day) {
-	const { data } = await axios.get(generateUrl(`/apps/memories/api/days/${day}`), { params: { limit: DAY_LIMIT, reverse: 1 } })
+	const { data } = await http.get(generateUrl(`/apps/memories/api/days/${day}`), { params: { limit: DAY_LIMIT, reverse: 1 } })
 	return data
 }
 
@@ -160,7 +191,7 @@ export async function fetchMemoriesDay(day) {
  * @return {Promise<object[]>} all files of these days
  */
 export async function fetchMemoriesFiles(days) {
-	const { data } = await axios.get(generateUrl(`/apps/memories/api/days/${days.join(',')}`))
+	const { data } = await http.get(generateUrl(`/apps/memories/api/days/${days.join(',')}`))
 	return data
 }
 
@@ -168,7 +199,7 @@ export async function fetchMemoriesFiles(days) {
  * @return {Promise<object[]>} every entry with its text, oldest first
  */
 export async function fetchAllEntries() {
-	const { data } = await axios.get(base('/export'))
+	const { data } = await http.get(base('/export'))
 	return data
 }
 
@@ -179,7 +210,7 @@ export const exportZipUrl = () => base('/export/zip')
  * @return {Promise<{events: object[]}>} calendar events of the day
  */
 export async function fetchDay(date) {
-	const { data } = await axios.get(base(`/entries/${date}/day`))
+	const { data } = await http.get(base(`/entries/${date}/day`))
 	return data
 }
 
@@ -190,7 +221,7 @@ export async function fetchDay(date) {
  * @return {Promise<object[]>} films and shows watched that day
  */
 export async function fetchWatched(date) {
-	const { data } = await axios.get(generateUrl(`/apps/moviedb/api/watched/${date}`))
+	const { data } = await http.get(generateUrl(`/apps/moviedb/api/watched/${date}`))
 	return data.watched
 }
 
@@ -199,7 +230,7 @@ export async function fetchWatched(date) {
  * @return {Promise<object[]>} photos and voice notes of the day
  */
 export async function fetchAttachments(date) {
-	const { data } = await axios.get(base(`/entries/${date}/attachments`))
+	const { data } = await http.get(base(`/entries/${date}/attachments`))
 	return data
 }
 
@@ -207,12 +238,16 @@ export async function fetchAttachments(date) {
  * @param {string} date 'YYYY-MM-DD'
  * @param {Blob} file photo or recording
  * @param {string} name file name
+ * @param {string} [recording] id of a voice note, so that it is stored only once
  * @return {Promise<object[]>} the day's files afterwards
  */
-export async function addAttachment(date, file, name) {
+export async function addAttachment(date, file, name, recording) {
 	const form = new FormData()
 	form.append('file', file, name)
-	const { data } = await axios.post(base(`/entries/${date}/attachments`), form)
+	if (recording) {
+		form.append('recording', recording)
+	}
+	const { data } = await http.post(base(`/entries/${date}/attachments`), form)
 	return data
 }
 
@@ -222,7 +257,7 @@ export async function addAttachment(date, file, name) {
  * @return {Promise<object[]>} the day's files afterwards
  */
 export async function removeAttachment(date, id) {
-	const { data } = await axios.delete(base(`/entries/${date}/attachments/${id}`))
+	const { data } = await http.delete(base(`/entries/${date}/attachments/${id}`))
 	return data
 }
 
@@ -231,7 +266,7 @@ export async function removeAttachment(date, id) {
  * @return {Promise<{code: number, max: number, min: number}|null>} weather at the day's place
  */
 export async function fetchWeather(date) {
-	const { data } = await axios.post(base(`/entries/${date}/weather`))
+	const { data } = await http.post(base(`/entries/${date}/weather`))
 	return data.weather
 }
 
@@ -240,7 +275,7 @@ export async function fetchWeather(date) {
  * @return {Promise<?string>} the town there
  */
 export async function fetchPlaceName({ lat, lon }) {
-	const { data } = await axios.post(base('/place-name'), { lat, lon })
+	const { data } = await http.post(base('/place-name'), { lat, lon })
 	return data.name
 }
 
@@ -250,7 +285,7 @@ export async function fetchPlaceName({ lat, lon }) {
  * @return {Promise<Array<{lat: number, lon: number, name: string, detail: string}>>} up to three places it may mean
  */
 export async function searchPlaces(name, near) {
-	const { data } = await axios.post(base('/place-search'), { name, lat: near?.lat, lon: near?.lon })
+	const { data } = await http.post(base('/place-search'), { name, lat: near?.lat, lon: near?.lon })
 	return data.places
 }
 
@@ -258,7 +293,7 @@ export async function searchPlaces(name, near) {
  * @return {Promise<Array<{date: string, lat: number, lon: number, name: string, mood: number|null}>>}
  */
 export async function fetchPlaces() {
-	const { data } = await axios.get(base('/places'))
+	const { data } = await http.get(base('/places'))
 	return data
 }
 
@@ -271,6 +306,60 @@ export async function importZip(file, mode) {
 	const form = new FormData()
 	form.append('file', file)
 	form.append('mode', mode)
-	const { data } = await axios.post(base('/import'), form)
+	const { data } = await http.post(base('/import'), form)
+	return data
+}
+
+/** @return {Promise<{fileEncryption: boolean, declared: {disk: string, database: string, backups: string}}>} what the server can say about protection */
+export async function fetchPrivacy() {
+	const { data } = await http.get(base('/privacy'))
+	return data
+}
+
+/** @return {Promise<{enabled: boolean, after: number}>} the PIN lock */
+export async function fetchLock() {
+	const { data } = await http.get(base('/lock'))
+	return data
+}
+
+/**
+ * @param {{pin?: string, current?: string, after?: number}} change new PIN,
+ * the one there is, and minutes without input until the page locks
+ * @return {Promise<{enabled: boolean, after: number}>}
+ */
+export async function saveLock(change) {
+	const { data } = await http.put(base('/lock'), change)
+	return data
+}
+
+/**
+ * @param {string} pin as typed
+ * @return {Promise<{enabled: boolean, after: number}>}
+ */
+export async function unlockPin(pin) {
+	// POST keeps the PIN out of the server's access log
+	const { data } = await http.post(base('/lock/unlock'), { pin })
+	return data
+}
+
+/**
+ * @param {string} current the PIN
+ * @return {Promise<{enabled: boolean, after: number}>}
+ */
+export async function removeLock(current) {
+	const { data } = await http.delete(base('/lock'), { data: { current } })
+	return data
+}
+
+/**
+ * Remove a forgotten PIN. The server takes the Nextcloud password with this
+ * very request.
+ *
+ * @param {string} user id
+ * @param {string} password of the Nextcloud account
+ * @return {Promise<{enabled: boolean, after: number}>}
+ */
+export async function resetLock(user, password) {
+	const { data } = await http.post(base('/lock/reset'), {}, { auth: { username: user, password } })
 	return data
 }

@@ -45,6 +45,7 @@ class SettingsService {
 		private IAppManager $appManager,
 		private IUserManager $userManager,
 		private UserLock $lock,
+		private ServiceAddresses $addresses,
 	) {
 	}
 
@@ -66,7 +67,29 @@ class SettingsService {
 		foreach (self::SWITCHES as $key => $default) {
 			$settings[$key] = $this->config->getValueBool($userId, Application::APP_ID, self::configKey($key), $default);
 		}
-		return self::withinPlaces($settings);
+		return self::withConsent(
+			self::withinPlaces($settings),
+			$this->config->getValueString($userId, Application::APP_ID, 'map_consent'),
+			$this->addresses->recipients(),
+		);
+	}
+
+	/**
+	 * The map stays on only for the services somebody agreed to: when the
+	 * administrator names others, it is off until agreed to again.
+	 *
+	 * @param array<string, mixed> $settings with 'map' as stored
+	 * @param string $consent the recipients agreed to, '' from before this was noted
+	 * @param string $recipients who is asked now, '' when an address is not valid
+	 * @return array<string, mixed> with 'mapAvailable', 'mapChanged' and 'mapServices'
+	 */
+	public static function withConsent(array $settings, string $consent, string $recipients): array {
+		$agreed = ServiceAddresses::agreed($consent, $recipients);
+		$settings['mapAvailable'] = $recipients !== '';
+		$settings['mapServices'] = $recipients;
+		$settings['mapChanged'] = $settings['map'] && $settings['mapAvailable'] && !$agreed;
+		$settings['map'] = $settings['map'] && $agreed;
+		return $settings;
 	}
 
 	/**
@@ -193,6 +216,16 @@ class SettingsService {
 		}
 		foreach ($arrays as $key => $value) {
 			$this->config->setValueArray($userId, Application::APP_ID, $key, $value);
+		}
+		// Switching the map on agrees to the services the page showed, never to
+		// others that were named meanwhile
+		if (isset($change['map']) && filter_var($change['map'], FILTER_VALIDATE_BOOL)) {
+			$recipients = $this->addresses->recipients();
+			if ($recipients !== '' && ($change['mapServices'] ?? null) === $recipients) {
+				$this->config->setValueString($userId, Application::APP_ID, 'map_consent', $recipients);
+			} else {
+				unset($change['map']);
+			}
 		}
 		foreach (array_keys(self::SWITCHES + ['reminder' => false]) as $key) {
 			if (isset($change[$key])) {

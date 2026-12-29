@@ -171,7 +171,7 @@ class EntryMapper extends QBMapper {
 	 */
 	public function findMoods(string $userId): array {
 		$qb = $this->db->getQueryBuilder();
-		$qb->select('entry_date', 'mood', 'mood_word', 'activities', 'weather')
+		$qb->select('entry_date', 'mood', 'mood_word', 'activities', 'weather', 'place')
 			->from($this->getTableName())
 			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
 			->andWhere($qb->expr()->orX(
@@ -183,12 +183,13 @@ class EntryMapper extends QBMapper {
 		$result = $qb->executeQuery();
 		$moods = [];
 		while (($row = $result->fetch()) !== false) {
+			$place = json_decode((string)($row['place'] ?? ''), true) ?: [];
 			$moods[] = [
 				'date' => (string)$row['entry_date'],
 				'mood' => $row['mood'] === null ? null : (int)$row['mood'],
 				'moodWord' => $row['mood_word'] === null ? null : (string)$row['mood_word'],
 				'activities' => json_decode((string)($row['activities'] ?? '[]'), true) ?: [],
-				'weather' => json_decode((string)($row['weather'] ?? ''), true) ?: null,
+				'weather' => Entry::pinAside($place) ? null : (json_decode((string)($row['weather'] ?? ''), true) ?: null),
 			];
 		}
 		$result->closeCursor();

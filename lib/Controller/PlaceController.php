@@ -93,7 +93,12 @@ class PlaceController extends Controller {
 			? [(float)$lat, (float)$lon]
 			: null;
 		$language = substr($this->l10n->getLanguageCode(), 0, 2);
-		return new JSONResponse(['places' => $this->placeNames->search($name, $near, $language)]);
+		$places = $this->placeNames->search($name, $near, $language);
+		if ($places === null) {
+			// Not the same as no place of that name
+			return new JSONResponse(['error' => 'The place search failed'], Http::STATUS_BAD_GATEWAY);
+		}
+		return new JSONResponse(['places' => $places]);
 	}
 
 	/** Look up and keep the weather of a day with a place */
@@ -118,6 +123,6 @@ class PlaceController extends Controller {
 				$entry = $this->entries->setWeather($entry, $found);
 			}
 		}
-		return new JSONResponse(['weather' => $entry?->weatherData() ?: null]);
+		return new JSONResponse(['weather' => $entry?->shownWeather() ?: null]);
 	}
 }

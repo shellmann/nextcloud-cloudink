@@ -1,11 +1,11 @@
 import { showError, showSuccess } from '@nextcloud/dialogs/toast'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { saveSettings } from '../../src/api.js'
+import { fetchSettings, saveSettings } from '../../src/api.js'
 import { useSettingsStore } from '../../src/stores/settings.js'
 import { mergeList } from '../../src/utils/lists.js'
 
-vi.mock('../../src/api.js', () => ({ saveSettings: vi.fn() }))
+vi.mock('../../src/api.js', () => ({ fetchSettings: vi.fn(), saveSettings: vi.fn() }))
 vi.mock('@nextcloud/dialogs/toast', () => ({
 	showError: vi.fn(() => ({ hideToast: vi.fn() })),
 	showSuccess: vi.fn(() => ({ hideToast: vi.fn() })),
@@ -24,6 +24,38 @@ describe('saving settings', () => {
 		showError.mockClear()
 		showSuccess.mockClear()
 		vi.spyOn(console, 'error').mockImplementation(() => {})
+	})
+
+	it('takes over what the server decided or derived', async () => {
+		saveSettings.mockResolvedValue({ map: false, mapChanged: false })
+		const store = useSettingsStore()
+		store.mapChanged = true
+		await store.update({ map: false })
+		expect([store.map, store.mapChanged]).toEqual([false, false])
+	})
+
+	it('shows the map as off and says why when its service changed meanwhile', async () => {
+		saveSettings.mockResolvedValue({ map: false, mapServices: 'other' })
+		const store = useSettingsStore()
+		store.map = store.server.map = false
+		await store.update({ map: true })
+		// What the page showed goes with the agreement
+		expect(saveSettings).toHaveBeenCalledWith({ map: true, mapServices: '' })
+		expect([store.map, store.mapStale]).toEqual([false, true])
+		expect(showSuccess).not.toHaveBeenCalled()
+		expect(showError).toHaveBeenCalledWith(expect.stringContaining('Reload the page'))
+	})
+
+	it('learns that the map was switched off elsewhere', async () => {
+		fetchSettings.mockResolvedValue({ places: true, weather: true, map: false })
+		const store = useSettingsStore()
+		expect(await store.refresh()).toBe(true)
+		expect(store.map).toBe(false)
+	})
+
+	it('says when the server cannot be asked', async () => {
+		fetchSettings.mockImplementationOnce(offline)
+		expect(await useSettingsStore().refresh()).toBe(false)
 	})
 
 	it('switches weather and map off with the places', async () => {

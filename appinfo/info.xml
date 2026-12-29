@@ -27,9 +27,19 @@ A calm, cheerful place to write a few lines every day.
 - **Focus mode**: just you and the page
 - **Search**: find the days you wrote about something
 - **Reminder**: an optional daily notification, only while the day is still empty
-- **Private**: entries stay on your own Nextcloud, fonts are bundled. Only if you switch them on:
-  weather is looked up at open-meteo.com (by your server, with rounded coordinates and the date),
-  map pictures come from openstreetmap.org (loaded by your browser), and with the map on your server asks there for the village or district of a place and where a typed place name is
+- **On your server**: entries stay on your own Nextcloud, fonts are bundled
+
+## Privacy: what you should know
+
+- **No end-to-end encryption**: whoever administers your Nextcloud server can read your entries,
+  photos and voice notes. The optional PIN lock only hides the page, it encrypts nothing
+- **Link previews**: with the editor of the Nextcloud Text app, your server fetches a linked page to
+  show a preview of it, for a link on a line of its own and when you click a link. The linked site
+  sees your server's request. An administrator can turn previews off for the whole server
+- **Weather and map**, only if you switch them on: weather is looked up at open-meteo.com (by your
+  server, with rounded coordinates and the date), map pictures come from openstreetmap.org (loaded
+  by your browser), and your server asks there for the village or district of a place and where a
+  typed place name is. An administrator can name other services for the map
     ]]></description>
     <description lang="de"><![CDATA[
 # Cloudink
@@ -53,11 +63,22 @@ Ein ruhiger, heller Ort für ein paar Zeilen am Tag.
 - **Fokusmodus**: nur du und die Seite
 - **Suche**: die Tage finden, an denen du über etwas geschrieben hast
 - **Erinnerung**: auf Wunsch täglich eine Benachrichtigung, nur solange der Tag noch leer ist
-- **Privat**: Einträge bleiben auf deiner Nextcloud, Schriften sind eingebaut. Nur wenn du es einschaltest:
-  Das Wetter wird bei open-meteo.com nachgeschlagen (von deinem Server, mit gerundeten Koordinaten und Datum),
-  die Kartenbilder kommen von openstreetmap.org (vom Browser geladen), und bei eingeschalteter Karte fragt dein Server dort nach Ortsteil oder Dorf und danach, wo ein eingetippter Ort liegt
+- **Auf deinem Server**: Einträge bleiben auf deiner Nextcloud, Schriften sind eingebaut
+
+## Datenschutz: das solltest du wissen
+
+- **Keine Ende-zu-Ende-Verschlüsselung**: Wer deinen Nextcloud-Server verwaltet, kann deine Einträge,
+  Fotos und Sprachnotizen lesen. Die PIN-Sperre (auf Wunsch) verdeckt nur die Seite, sie verschlüsselt nichts
+- **Linkvorschauen**: Mit dem Editor der App Nextcloud Text ruft dein Server eine verlinkte Seite ab,
+  um eine Vorschau zu zeigen, bei einem Link auf einer eigenen Zeile und wenn du einen Link anklickst.
+  Die verlinkte Seite sieht die Anfrage deines Servers. Die Administration kann Vorschauen für den
+  ganzen Server abschalten
+- **Wetter und Karte**, nur wenn du sie einschaltest: Das Wetter wird bei open-meteo.com nachgeschlagen
+  (von deinem Server, mit gerundeten Koordinaten und Datum), die Kartenbilder kommen von openstreetmap.org
+  (vom Browser geladen), und dein Server fragt dort nach Ortsteil oder Dorf und danach, wo ein eingetippter
+  Ort liegt. Die Administration kann für die Karte andere Dienste angeben
     ]]></description>
-    <version>0.1.0</version>
+    <version>0.2.0</version>
     <licence>AGPL-3.0-or-later</licence>
     <author>shellmann</author>
     <namespace>Cloudink</namespace>

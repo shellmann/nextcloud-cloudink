@@ -5,10 +5,14 @@ declare(strict_types=1);
 namespace OCA\Cloudink\Service;
 
 use OCA\Cloudink\Photos\PhotoDay;
+use OCP\Constants;
 use OCP\Files\File;
 use OCP\Files\Folder;
+use OCP\Files\GenericFileException;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
+use OCP\Files\NotPermittedException;
+use OCP\Lock\LockedException;
 
 /**
  * Photos and voice notes of a day. They are ordinary files in the user's own
@@ -104,25 +108,120 @@ class AttachmentService {
 	}
 
 	/**
-	 * A file the day already has is not stored again: the browser sends it a
-	 * second time when the answer to the first upload got lost.
+	 * A photo the day already has is not stored again: the browser sends it a
+	 * second time when the answer to the first upload got lost. For a voice note
+	 * only the file its own upload made counts as it, so that deleting an equal
+	 * one never counts as deleting it.
 	 *
 	 * @param list<string> $bases
 	 * @param string $name wanted file name; a taken one gets a number
 	 * @param resource $content
+	 * @param ?\Closure(?int): void $inFile for a voice note: told which file takes
+	 * the content, as early as possible; null when it did not get there
+	 * @param ?int $earlier the file an upload of this voice note made before it
+	 * died, if it got to note it
 	 */
-	public function add(string $userId, array $bases, string $date, string $name, mixed $content): void {
+	public function add(string $userId, array $bases, string $date, string $name, mixed $content, ?\Closure $inFile = null, ?int $earlier = null): void {
 		if (self::kind($name) === null) {
 			throw new InvalidInputException('only photos and audio can be attached');
 		}
-		if ($this->holds($userId, $bases, $date, $content)) {
+		if ($earlier !== null) {
+			$this->removeCutOff($userId, $bases, $date, $earlier, $content);
+		}
+		$there = $inFile === null
+			? $this->holds($userId, $bases, $date, $content)
+			: $earlier !== null && $this->isIn($userId, $earlier, $content);
+		if ($there) {
 			return;
 		}
 		if (count($this->list($userId, $bases, $date)) >= self::PER_DAY) {
 			throw new InvalidInputException('too many files for one day');
 		}
 		$folder = $this->dayFolder($userId, $bases[0], $date, true);
-		$folder->newFile($folder->getNonExistingName(self::cleanName($name)), $content);
+		$name = $folder->getNonExistingName(self::cleanName($name));
+		// A folder shared without the right to change files takes content only at once
+		if ($inFile === null || ($folder->getPermissions() & Constants::PERMISSION_UPDATE) === 0) {
+			$file = $folder->newFile($name, $content);
+			if ($inFile !== null) {
+				$inFile((int)$file->getId());
+			}
+			return;
+		}
+		// Made empty first: which file it is, is noted before anything is in it
+		$file = $folder->newFile($name);
+		try {
+			$inFile((int)$file->getId());
+			$file->putContent($content);
+		} catch (\Throwable $e) {
+			// Forgotten first, so that removing the rest does not count as received
+			$inFile(null);
+			try {
+				$file->delete();
+			} catch (\Throwable) {
+				// The rest stays; the upload fails with what went wrong first
+			}
+			// Said as when writing at once: the storage is full, for one
+			throw $e instanceof GenericFileException ? new NotPermittedException($e->getMessage(), 0, $e) : $e;
+		}
+	}
+
+	/**
+	 * Remove the file an upload of this voice note made and did not get to fill.
+	 * Only the noted one: a name and a start in common do not tell whose a file
+	 * is, so what was never noted stays.
+	 *
+	 * @param resource $content left at its start
+	 */
+	private function removeCutOff(string $userId, array $bases, string $date, int $id, mixed $content): void {
+		try {
+			foreach ($this->files($userId, $bases, $date) as $node) {
+				if ((int)$node->getId() === $id && $node->isDeletable() && self::isCutOff($node, $content)) {
+					$node->delete();
+					return;
+				}
+			}
+		} catch (LockedException) {
+			// The dead request's lock, until it expires: the browser keeps its copy
+			throw new InvalidInputException('the recording is being stored already');
+		}
+	}
+
+	/**
+	 * Read from the storage: what is noted about a file cut off while it was
+	 * written need not be its size.
+	 *
+	 * @param resource $content left at its start
+	 */
+	private static function isCutOff(File $file, mixed $content): bool {
+		$stream = $file->fopen('rb');
+		if ($stream === false) {
+			return false;
+		}
+		$read = 0;
+		$same = true;
+		while ($same && ($part = fread($stream, 8192)) !== false && $part !== '') {
+			$read += strlen($part);
+			$same = stream_get_contents($content, strlen($part)) === $part;
+		}
+		fclose($stream);
+		rewind($content);
+		return $same && $read < fstat($content)['size'];
+	}
+
+	/**
+	 * Whether this file, wherever it was moved to, holds exactly the content.
+	 *
+	 * @param resource $content left at its start
+	 */
+	private function isIn(string $userId, int $id, mixed $content): bool {
+		$node = $this->rootFolder->getUserFolder($userId)->getById($id)[0] ?? null;
+		$stream = $node instanceof File ? $node->fopen('rb') : false;
+		if ($stream === false) {
+			return false;
+		}
+		$same = self::hash($stream) === self::hash($content);
+		fclose($stream);
+		return $same;
 	}
 
 	/**
@@ -152,7 +251,7 @@ class AttachmentService {
 	}
 
 	/** @param resource $stream read to the end and rewound where possible */
-	private static function hash(mixed $stream): string {
+	public static function hash(mixed $stream): string {
 		$context = hash_init('sha256');
 		hash_update_stream($context, $stream);
 		if (stream_get_meta_data($stream)['seekable']) {

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace OCA\Cloudink\Controller;
 
 use OCA\Cloudink\AppInfo\Application;
+use OCA\Cloudink\Service\LockService;
+use OCA\Cloudink\Service\ServiceAddresses;
 use OCA\Cloudink\Service\SettingsService;
 use OCA\Text\Event\LoadEditor;
 use OCP\AppFramework\Controller;
@@ -27,6 +29,8 @@ class PageController extends Controller {
 		private IInitialState $initialState,
 		private IUserSession $userSession,
 		private SettingsService $settings,
+		private ServiceAddresses $addresses,
+		private LockService $lock,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -42,6 +46,9 @@ class PageController extends Controller {
 		$settings = $user === null ? [] : $this->settings->get($user->getUID());
 		if ($user !== null) {
 			$this->initialState->provideInitialState('settings', $settings);
+			$this->initialState->provideInitialState('services', $this->addresses->forPage());
+			// Known from the start, so that a locked page never shows anything first
+			$this->initialState->provideInitialState('lock', $this->lock->state($user->getUID()));
 		}
 		Util::addTranslations(Application::APP_ID);
 		Util::addScript(Application::APP_ID, 'nextcloud-cloudink-main');
@@ -52,11 +59,14 @@ class PageController extends Controller {
 		$features->addAllowedMicrophoneDomain("'self'");
 		$features->addAllowedGeoLocationDomain("'self'");
 		$response->setFeaturePolicy($features);
-		// Allowed, not requested: the browser only asks OpenStreetMap once a map
+		// Allowed, not requested: the browser only asks the map service once a map
 		// is shown, and that needs the map to be switched on. Allowing it here
 		// lets somebody switch it on while writing, without loading the page anew.
 		$policy = new ContentSecurityPolicy();
-		$policy->addAllowedImageDomain('https://tile.openstreetmap.org');
+		$tiles = $this->addresses->tiles();
+		if ($tiles !== null) {
+			$policy->addAllowedImageDomain(ServiceAddresses::origin($tiles));
+		}
 		$response->setContentSecurityPolicy($policy);
 		return $response;
 	}

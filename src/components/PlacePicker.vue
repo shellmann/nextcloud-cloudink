@@ -3,9 +3,12 @@
 		:name="t('cloudink', 'Choose on the map')"
 		size="large"
 		@update:open="(open) => open || $emit('close')">
-		<div v-if="!settings.map" class="picker__consent">
-			<p>{{ t('cloudink', 'The map pictures come from openstreetmap.org. It learns your device\'s address, the address of this Nextcloud and which part of the map you look at.') }}</p>
-			<p>{{ t('cloudink', 'Your Nextcloud also asks there for the name of a chosen place, and of the place under the pin when you move the map by keyboard or go to your location. The position is rounded to about a hundred meters.') }}</p>
+		<div v-if="settings.mapStale" class="picker__consent">
+			<p>{{ t('cloudink', 'The map service changed while this page was open. Reload the page to see the new one.') }}</p>
+		</div>
+		<div v-else-if="!settings.map" class="picker__consent">
+			<p>{{ t('cloudink', 'The map pictures come from {service}. It learns your device\'s address, the address of this Nextcloud and which part of the map you look at.', { service: services.tileService }, { escape: false }) }}</p>
+			<p>{{ t('cloudink', 'Your Nextcloud also asks {service} for the name of a chosen place, and of the place under the pin when you move the map by keyboard or go to your location. The position is rounded to about a hundred meters.', { service: services.searchService }, { escape: false }) }}</p>
 			<p>{{ t('cloudink', 'When you type the name of a place, your Nextcloud asks there where it is, so that the map and the weather fit.') }}</p>
 			<NcButton variant="primary" @click="allow">
 				{{ t('cloudink', 'Show the map') }}
@@ -41,7 +44,7 @@
 			<NcButton @click="$emit('close')">
 				{{ t('cloudink', 'Cancel') }}
 			</NcButton>
-			<NcButton v-if="settings.map" variant="primary" @click="take">
+			<NcButton v-if="allowed" variant="primary" @click="take">
 				{{ t('cloudink', 'Use this place') }}
 			</NcButton>
 		</template>
@@ -50,13 +53,14 @@
 
 <script>
 import { getCanonicalLocale, t } from '@nextcloud/l10n'
-import L from 'leaflet'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import CrosshairsGps from 'vue-material-design-icons/CrosshairsGps.vue'
 import { fetchPlaceName, fetchPlaces } from '../api.js'
 import { useSettingsStore } from '../stores/settings.js'
-import { canLocate, currentPosition, pickerStart, samePosition } from '../utils/places.js'
+import { canLocate, currentPosition, pickerStart, roundDegrees, samePosition } from '../utils/places.js'
+import { services } from '../utils/services.js'
+import { createMap } from '../utils/tiles.js'
 
 import 'leaflet/dist/leaflet.css'
 
@@ -83,35 +87,67 @@ export default {
 
 	computed: {
 		canLocate,
+		services,
 
 		settings() {
 			return useSettingsStore()
 		},
+
+		// Whether map pictures may be loaded right now
+		allowed() {
+			return this.settings.map && !this.settings.mapStale
+		},
+	},
+
+	watch: {
+		// Agreed to here, or switched on or off in another tab
+		allowed(on) {
+			if (on) {
+				this.draw()
+			} else {
+				this.removeMap()
+			}
+		},
 	},
 
 	mounted() {
-		if (this.settings.map) {
+		if (this.allowed) {
 			this.draw()
 		}
 	},
 
 	beforeUnmount() {
 		this.gone = true
-		clearTimeout(this.timer)
-		this.observer?.disconnect()
-		this.map?.remove()
+		this.removeMap()
 	},
 
 	methods: {
 		// The same switch as in the settings: who agrees here also gets the map page
-		async allow() {
-			await this.settings.update({ map: true })
-			if (this.settings.map && !this.gone) {
-				this.draw()
-			}
+		allow() {
+			return this.settings.update({ map: true })
+		},
+
+		removeMap() {
+			this.unsay()
+			this.observer?.disconnect()
+			this.map?.remove()
+			this.map = null
 		},
 
 		async draw() {
+			// Ask before any picture is loaded: another tab or device may have
+			// switched the map off
+			const checked = await this.settings.refresh()
+			if (this.gone) {
+				return
+			}
+			if (!checked) {
+				this.status = t('cloudink', 'The map could not be loaded. Try again later.')
+				return
+			}
+			if (!this.allowed) {
+				return
+			}
 			// Without a place of its own, start where the last one was
 			let last = []
 			if (!this.start) {
@@ -122,18 +158,11 @@ export default {
 				}
 			}
 			await this.$nextTick()
-			if (this.gone || !this.$refs.map) {
+			if (this.gone || this.map || !this.allowed || !this.$refs.map) {
 				return
 			}
 			const { center, zoom } = pickerStart(this.start, last)
-			this.map = L.map(this.$refs.map).setView(center, zoom)
-			L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-				maxZoom: 19,
-				attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-				// OpenStreetMap refuses requests that do not say where they come
-				// from; only the server's address is sent, not the page
-				referrerPolicy: 'origin',
-			}).addTo(this.map)
+			this.map = createMap(this.$refs.map).setView(center, zoom)
 			// The pin stays in the middle; a click brings that point under it
 			this.map.on('click', ({ latlng }) => {
 				this.unsay()
@@ -148,14 +177,16 @@ export default {
 		// Whoever uses the keyboard may not see the map: say what the pin is on.
 		// With the mouse nothing is asked, the map itself shows it.
 		speakForKeyboard(element) {
+			// Opening the map moves nothing: nobody is asked, the position is read out
 			element.addEventListener('focus', () => {
 				if (element.matches(':focus-visible')) {
-					this.sayLater()
+					this.unsay()
+					this.status = t('cloudink', 'Pin at {position}', { position: this.position() }, { escape: false })
 				}
 			})
 			element.addEventListener('keydown', (event) => {
-				// With these held, the map does not move
-				if (event.key.startsWith('Arrow') && !event.altKey && !event.ctrlKey && !event.metaKey) {
+				// With these held, or on a button in the map, the map does not move
+				if (event.target === element && event.key.startsWith('Arrow') && !event.altKey && !event.ctrlKey && !event.metaKey) {
 					this.byKey = true
 				}
 			})
@@ -184,10 +215,16 @@ export default {
 			this.status = ''
 		},
 
-		async say() {
+		// Where the pin is, in words
+		position() {
 			const { lat, lng } = this.map.getCenter().wrap()
 			const number = new Intl.NumberFormat(getCanonicalLocale(), { maximumFractionDigits: 3 })
-			const position = t('cloudink', 'latitude {lat}, longitude {lon}', { lat: number.format(lat), lon: number.format(lng) }, { escape: false })
+			return t('cloudink', 'latitude {lat}, longitude {lon}', { lat: number.format(lat), lon: number.format(lng) }, { escape: false })
+		},
+
+		async say() {
+			const { lat, lng } = this.map.getCenter().wrap()
+			const position = this.position()
 			const round = (this.round ?? 0) + 1
 			this.round = round
 			let place = null
@@ -230,8 +267,7 @@ export default {
 			}
 			const { lat, lng } = this.map.getCenter().wrap()
 			// Rounded as the server stores it: about a metre
-			const round = (v) => Math.round(v * 1e5) / 1e5
-			const position = { lat: round(lat), lon: round(lng) }
+			const position = { lat: roundDegrees(lat), lon: roundDegrees(lng) }
 			// Not moved means the same place, so that its weather stays
 			const { start } = this
 			this.$emit('pick', samePosition(start, position) ? { lat: start.lat, lon: start.lon } : position)

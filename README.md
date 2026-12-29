@@ -36,7 +36,55 @@ weather at open-meteo.com (coordinates rounded to two decimals, plus the date), 
 loads the map images from openstreetmap.org. With the map on, the server also asks there for the
 village or district (position rounded to about 100 m), and where a place is whose name you type.
 
+### Other map and search services
+
+Map pictures and place names come from the free services of OpenStreetMap. An administrator can
+name others, also ones run at home, without waiting for an update:
+
+```bash
+occ config:app:set cloudink nominatim_url --value=https://nominatim.example.org
+occ config:app:set cloudink tile_url --value='https://tiles.example.org/{z}/{x}/{y}.png'
+occ config:app:set cloudink tile_attribution --value='Map pictures by Example'
+```
+
+`nominatim_url` is the base address of a [Nominatim](https://nominatim.org) service. Both addresses
+have to use https and have to answer directly: redirects are not followed. An address that is not valid switches the map off; OpenStreetMap is not asked
+instead. After a change of the service, everybody is asked again before the map is shown. A search
+service in your own network needs `allow_local_remote_servers` in Nextcloud's `config.php`.
+`occ config:app:delete cloudink <key>` goes back to OpenStreetMap.
+
 Only the latest Nextcloud version is supported (currently 35).
+
+## Privacy and PIN lock
+
+Entries are **not end-to-end encrypted**: the server and whoever administers it can read them.
+Settings › Privacy says so and shows whether Nextcloud's file encryption is on, which is about files,
+not about the database. For disk, database and backups it says "Unknown" until you, as
+administrator, state it. Cloudink does not check what you state:
+
+```bash
+occ config:app:set cloudink protection_disk --value=encrypted
+occ config:app:set cloudink protection_database --value=not-encrypted
+occ config:app:set cloudink protection_backups --value=encrypted
+```
+
+With the editor of Nextcloud Text, your server fetches a linked page to show a preview of it, for a
+link on a line of its own and when you click a link.
+Cloudink has no switch for this; `occ config:system:set reference_opengraph --value=false --type=boolean`
+turns the previews of web pages off for the whole server.
+
+Each user can switch on a **PIN lock** there (4 to 12 digits). It covers the page when Cloudink is
+opened and after 1 to 60 minutes without input. It encrypts nothing and protects no data from the
+server, its administrators or anyone with technical access; photos and voice notes stay visible in
+Files. Only a hash of the PIN is stored, and the server counts the attempts. A forgotten PIN is removed
+with the Nextcloud password on the lock screen, or by the administrator:
+
+```bash
+occ user:setting <user> cloudink lock_pin --delete
+```
+
+Text that is not saved yet and voice notes that are not uploaded yet are kept in the browser.
+Signing out of Nextcloud normally removes them.
 
 ## Languages
 
@@ -115,7 +163,7 @@ Attachments are not included, they already are files in your Nextcloud. For a PD
 dialog of the browser.
 
 The import reads the same ZIP file (also Markdown files without a header if they are named after the
-date), at most 20 MB. It shows a preview first and never overwrites or deletes anything: existing days
+date; their text is taken as it is), at most 20 MB. It shows a preview first and never overwrites or deletes anything: existing days
 stay as they are, or get the imported text below.
 
 ## Checks
@@ -124,6 +172,7 @@ stay as they are, or get the imported text below.
 npm run lint
 npm test                # Vitest
 npm run test:php        # PHP checks, no Nextcloud needed
+node tests/integration/run.mjs   # needs Docker: sets up an empty Nextcloud of its own on port 8082
 ```
 
 ## Structure

@@ -30,8 +30,8 @@
 				class="today__week"
 				:date="date"
 				:today="today"
-				:filled="filled"
-				:mood="settings.mood ? mood : null"
+				:filled="day.filled"
+				:mood="settings.mood ? day.mood : null"
 				@go="goTo" />
 
 			<p v-if="newDay" class="today__oneday" role="status">
@@ -41,10 +41,10 @@
 				</button>
 			</p>
 
-			<div v-if="loadError" class="today__error" role="alert">
+			<div v-if="day.loadError" class="today__error" role="alert">
 				<p>{{ t('cloudink', 'This day could not be loaded. Cloudink keeps trying.') }}</p>
 				<div class="today__choices">
-					<button type="button" class="lb-pill" @click="load">
+					<button type="button" class="lb-pill" @click="day.reload()">
 						{{ t('cloudink', 'Try again') }}
 					</button>
 				</div>
@@ -64,25 +64,38 @@
 				</div>
 
 				<div
-					v-if="conflict"
+					v-if="day.conflict"
 					ref="conflictBox"
-					class="today__error today__conflict"
-					role="alert">
-					<p>{{ t('cloudink', 'This day was also changed somewhere else, for example on another device. Nothing has been overwritten. Which version do you want to keep?') }}</p>
-					<details>
-						<summary>{{ t('cloudink', 'Show the other version') }}</summary>
-						<p class="today__other">
-							{{ otherText }}
-						</p>
-					</details>
+					class="today__error today__conflict">
+					<p role="alert">
+						{{ t('cloudink', 'This day was also changed somewhere else, for example on another device. Nothing has been overwritten. Which version do you want to keep?') }}
+					</p>
+					<div class="today__versions">
+						<div v-for="version in versions" :key="version.id" class="today__version">
+							<h3>{{ version.title }}</h3>
+							<div
+								class="today__other"
+								role="region"
+								tabindex="0"
+								:aria-label="version.title"
+								v-text="version.text" />
+						</div>
+					</div>
+					<p id="cloudink-keep-both" class="today__both">
+						{{ t('cloudink', '“Keep both” puts both texts into the day, one after the other. Where mood, word or place differ, what you see here stays and the other is noted in the text.') }}
+					</p>
 					<div class="today__choices">
-						<button type="button" class="lb-pill" @click="keepBoth">
+						<button
+							type="button"
+							class="lb-pill"
+							aria-describedby="cloudink-keep-both"
+							@click="day.keepBoth()">
 							{{ t('cloudink', 'Keep both') }}
 						</button>
-						<button type="button" class="lb-pill" @click="keepMine">
+						<button type="button" class="lb-pill" @click="day.keepMine()">
 							{{ t('cloudink', 'Keep what I see here') }}
 						</button>
-						<button type="button" class="lb-pill" @click="keepTheirs">
+						<button type="button" class="lb-pill" @click="day.keepTheirs()">
 							{{ t('cloudink', 'Keep the other version') }}
 						</button>
 					</div>
@@ -97,13 +110,13 @@
 
 				<MoodPicker
 					v-if="settings.mood"
-					:modelValue="mood"
-					:word="moodWord"
-					:class="{ today__loading: loading }"
-					@update:modelValue="onMood"
-					@update:word="onWord" />
+					:modelValue="day.mood"
+					:word="day.moodWord"
+					:class="{ today__loading: day.loading }"
+					@update:modelValue="day.set({ mood: $event })"
+					@update:word="day.set({ moodWord: $event })" />
 
-				<div class="today__paper" :class="{ today__loading: loading, 'today__paper--saved': justSaved }">
+				<div class="today__paper" :class="{ today__loading: day.loading, 'today__paper--saved': justSaved }">
 					<div class="today__ask">
 						<p class="today__question">
 							<span aria-hidden="true">💡</span>
@@ -112,7 +125,7 @@
 						<button
 							type="button"
 							class="lb-pill today__template"
-							:disabled="loading || content.includes(question)"
+							:disabled="day.loading || day.content.includes(question)"
 							@click="answer">
 							{{ t('cloudink', 'Answer') }}
 						</button>
@@ -148,34 +161,34 @@
 						</button>
 					</div>
 					<EntryEditor
-						v-if="!loading"
-						:key="`${date}:${generation}`"
+						v-if="!day.loading"
+						:key="`${date}:${day.generation}`"
 						ref="editor"
-						:modelValue="content"
+						:modelValue="day.content"
 						:autofocus="isToday"
 						:coveredBottom="96"
-						@update:modelValue="onContent" />
+						@update:modelValue="day.write($event)" />
 					<div v-else class="today__placeholder" />
 					<!-- Stays at the bottom of the window while the paper goes on below it -->
 					<div
 						class="today__status"
-						:class="{ 'today__status--error': saveState === 'error' || conflict }"
+						:class="{ 'today__status--error': day.saveState === 'error' || day.conflict }"
 						aria-live="polite">
-						<template v-if="conflict">
+						<template v-if="day.conflict">
 							<AlertCircleOutline :size="16" />
 							{{ t('cloudink', 'Not saved: this day was also changed somewhere else.') }}
 							<button type="button" class="lb-pill today__template" @click="showConflict">
 								{{ t('cloudink', 'Choose a version') }}
 							</button>
 						</template>
-						<template v-else-if="saveState === 'saving'">
+						<template v-else-if="day.saveState === 'saving'">
 							{{ t('cloudink', 'Saving …') }}
 						</template>
-						<template v-else-if="saveState === 'error'">
+						<template v-else-if="day.saveState === 'error'">
 							<AlertCircleOutline :size="16" />
 							{{ errorText }}
 						</template>
-						<template v-else-if="saveState === 'saved'">
+						<template v-else-if="day.saveState === 'saved'">
 							<CheckCircleOutline :size="16" />
 							{{ t('cloudink', 'Saved') }}
 						</template>
@@ -185,26 +198,26 @@
 				<ActivityPicker
 					v-if="settings.askActivities"
 					:key="`activities:${date}`"
-					:modelValue="activities"
-					:class="{ today__loading: loading }"
-					@update:modelValue="onActivities" />
+					:modelValue="day.activities"
+					:class="{ today__loading: day.loading }"
+					@update:modelValue="day.set({ activities: $event })" />
 
 				<DayPlace
-					v-if="settings.places && !loading"
+					v-if="settings.places && !day.loading"
 					:key="date"
-					:modelValue="place"
-					:weather="weather"
-					@update:modelValue="onPlace" />
+					:modelValue="day.place"
+					:weather="day.weather"
+					@update:modelValue="day.set({ place: $event })" />
 
-				<DayAttachments v-if="!loading" :date="date" />
+				<DayAttachments v-if="!day.loading" :date="date" />
 			</template>
 		</div>
 
 		<aside class="today__aside">
 			<DayContext
-				v-if="!loading && !loadError"
+				v-if="!day.loading && !day.loadError"
 				:date="date"
-				:content="content"
+				:content="day.content"
 				@insert="insertLine" />
 			<OnThisDayList :date="date" />
 		</aside>
@@ -233,23 +246,16 @@ import EntryEditor from '../components/EntryEditor.vue'
 import MoodPicker from '../components/MoodPicker.vue'
 import OnThisDayList from '../components/OnThisDayList.vue'
 import WeekStrip from '../components/WeekStrip.vue'
-import { fetchEntry, fetchWeather, saveEntry } from '../api.js'
 import { useSettingsStore } from '../stores/settings.js'
 import { useSummaryStore } from '../stores/summary.js'
+import { activityName } from '../utils/activities.js'
 import { formatDate, partOfDay, todayIso } from '../utils/dates.js'
-import { claimDraft, combineEntries, draftKey, readDraft, releaseDrafts, removeDraft, resolveDraft, sameEntry, writeDraft } from '../utils/drafts.js'
+import { DayEntry } from '../utils/dayEntry.js'
 import { moodByValue } from '../utils/mood.js'
-import { keptPrompts, withoutBareQuestions } from '../utils/prompts.js'
 import { dailyQuestion } from '../utils/questions.js'
-import { openDay } from '../utils/sync.js'
-import { tabId } from '../utils/tabs.js'
 import { appendLine, appendQuestions, oneDayTemplate, ownTemplates, writingTemplates } from '../utils/templates.js'
 
-const SAVE_DELAY_MS = 800
-const RETRY_DELAY_MS = 5000
 const CLOCK_MS = 15000
-// A day that did not load is asked for again, ever less often
-const RELOAD_MS = [3000, 10000, 30000, 60000]
 // Left alone this long, an open page moves on to the new day by itself
 const IDLE_MS = 5 * 60 * 1000
 
@@ -286,39 +292,18 @@ export default {
 	data() {
 		return {
 			today: todayIso(),
-			content: '',
-			mood: null,
-			moodWord: '',
-			activities: [],
-			place: null,
-			// Questions the app put into the text, see utils/prompts.js
-			prompts: [],
-			// Fetched by the server for a day with a position
-			weather: null,
-			loading: true,
+			// The entry of the day shown, with its saving
+			day: new DayEntry({
+				uid: getCurrentUser()?.uid ?? 'anon',
+				wantsWeather: () => useSettingsStore().weather,
+				stored: (shown) => this.onStored(shown),
+			}),
+
 			focus: false,
-			loadError: false,
-			dirty: false,
-			saveState: 'idle',
 			justSaved: false,
-			saveTimer: null,
-			retryTimer: null,
-			savePromise: null,
-			// Version of the entry the text in the editor is based on
-			base: '',
-			// What was last sent, to recognise our own write
-			lastSent: null,
-			// Drafts of closed tabs that this one has copied
-			sources: [],
-			draftStored: true,
-			// The other version, while the user has to choose
-			conflict: null,
 			// Page to open once the user agrees to lose unsaved text
 			blocked: null,
 			newDay: false,
-			lastInput: 0,
-			// Raised to rebuild the editor with other content
-			generation: 0,
 			// How often another question of the day was asked for
 			skipped: 0,
 			showTemplates: false,
@@ -364,15 +349,6 @@ export default {
 			return this.showTemplates ? this.templates : this.templates.filter((tpl) => tpl.id === 'one-day')
 		},
 
-		// Marked like the server counts it, and like it will once it has the
-		// newest text
-		filled() {
-			if (this.loading) {
-				return false
-			}
-			return !sameEntry(withoutBareQuestions(this.current()), null) || Boolean(this.base && !this.dirty)
-		},
-
 		part() {
 			return partOfDay(new Date().getHours())
 		},
@@ -400,29 +376,22 @@ export default {
 			return this.isToday ? formatDate(this.date) : formatDate(this.date, { year: 'numeric' })
 		},
 
-		uid() {
-			return getCurrentUser()?.uid ?? 'anon'
-		},
-
-		draftKey() {
-			return draftKey(this.uid, this.date, tabId)
-		},
-
 		longDate() {
 			return formatDate(this.date, { weekday: 'long', day: 'numeric', month: 'long' })
 		},
 
 		errorText() {
-			return this.draftStored
+			return this.day.draftStored
 				? t('cloudink', 'Not saved yet. Your text is kept on this device and will be saved again.')
 				: t('cloudink', 'Not saved yet, and this browser cannot keep a copy. Leave this page open until it is saved.')
 		},
 
-		otherText() {
-			const other = this.conflict
-			const feeling = [other?.mood && moodByValue(other.mood).label(), other?.moodWord].filter(Boolean).join(', ')
-			const text = [feeling, other?.content].filter(Boolean).join('\n\n')
-			return text || t('cloudink', 'The other version has no text.')
+		// Both sides of a conflict, so that they can be compared
+		versions() {
+			return [
+				{ id: 'mine', title: t('cloudink', 'What you see here'), text: this.versionText(this.day.current()) },
+				{ id: 'theirs', title: t('cloudink', 'The other version'), text: this.versionText(this.day.conflict) },
+			]
 		},
 	},
 
@@ -432,7 +401,9 @@ export default {
 			handler() {
 				this.skipped = 0
 				this.showTemplates = false
-				this.load()
+				this.blocked = null
+				this.newDay = false
+				this.day.open(this.date)
 			},
 		},
 	},
@@ -454,195 +425,54 @@ export default {
 		window.removeEventListener('online', this.onOnline)
 		document.removeEventListener('visibilitychange', this.checkDay)
 		clearInterval(this.clock)
-		openDay.date = null
 		this.setFocus(false)
-		clearTimeout(this.saveTimer)
-		clearTimeout(this.retryTimer)
-		clearTimeout(this.reloadTimer)
+		this.day.close()
 	},
 
 	methods: {
-		async load() {
-			const requested = this.date
-			openDay.date = requested
-			clearTimeout(this.saveTimer)
-			clearTimeout(this.retryTimer)
-			clearTimeout(this.reloadTimer)
-			if (requested !== this.failedDate) {
-				this.failures = 0
-			}
-			this.loading = true
-			this.loadError = false
-			this.dirty = false
-			this.saveState = 'idle'
-			this.conflict = null
-			this.blocked = null
-			this.newDay = false
-			this.draftStored = true
-			this.lastSent = null
-			this.sources = []
-			this.base = ''
-			this.weather = null
-			this.apply(null)
-			// Take over what a closed tab left for this day
-			const claimed = claimDraft(this.uid, requested)
-			try {
-				const entry = await fetchEntry(requested)
-				const left = await claimed
-				if (requested !== this.date) {
-					return
-				}
-				this.apply(entry)
-				this.base = entry?.version ?? ''
-				this.weather = entry?.weather ?? null
-				this.openDraft(entry, left)
-				this.lookUpWeather(entry)
-			} catch (e) {
-				console.error('Cloudink: could not load entry', e)
-				const left = await claimed
-				if (requested === this.date) {
-					this.openOffline(left)
-					if (this.loadError) {
-						this.reloadLater(requested)
-					}
-				}
-			} finally {
-				if (requested === this.date) {
-					this.loading = false
-				}
-			}
-		},
-
-		// One failed request must not leave the day closed
-		reloadLater(date) {
-			this.failedDate = date
-			const wait = RELOAD_MS[Math.min(this.failures, RELOAD_MS.length - 1)]
-			this.failures++
-			this.reloadTimer = setTimeout(this.load, wait)
-		},
-
 		showConflict() {
 			this.$refs.conflictBox?.scrollIntoView({ block: 'start', behavior: 'smooth' })
 			this.$refs.conflictBox?.querySelector('button')?.focus({ preventScroll: true })
 		},
 
-		apply(entry) {
-			this.content = entry?.content ?? ''
-			this.mood = entry?.mood ?? null
-			this.moodWord = entry?.moodWord ?? ''
-			this.activities = entry?.activities ?? []
-			this.place = entry?.place ?? null
-			this.prompts = entry?.prompts ?? []
-		},
-
-		current() {
-			const { content, mood, moodWord, activities, place, prompts } = this
-			return { content, mood, moodWord, activities: [...activities], place: place && { ...place }, prompts: [...prompts] }
-		},
-
-		// A draft left on this device (closed tab, lost connection) is saved
-		// again, unless the entry has changed in the meantime
-		openDraft(entry, left) {
-			// Without room, the copy exists only here
-			const draft = readDraft(this.draftKey) ?? left
-			this.sources = draft?.from ?? []
-			// A field an older draft does not have stays as the entry has it
-			const whole = { activities: entry?.activities, place: entry?.place, prompts: entry?.prompts, ...draft }
-			switch (resolveDraft(draft, entry)) {
-				case 'discard':
-					this.discardDraft()
-					break
-				case 'restore':
-					this.apply(whole)
-					this.markDirty()
-					break
-				case 'conflict':
-					this.apply(whole)
-					this.base = draft.base ?? ''
-					this.lastSent = draft.sent ?? null
-					this.dirty = true
-					this.conflict = entry ?? { content: '', mood: null, moodWord: null, version: '' }
-					break
+		// Everything a version holds, as plain text
+		versionText(entry) {
+			const known = new Map(this.settings.activities.map((activity) => [activity.id, activity]))
+			const names = (entry?.activities ?? []).map((id) => activityName(known.get(id) ?? { id }))
+			const feeling = [entry?.mood && moodByValue(entry.mood).label(), entry?.moodWord].filter(Boolean).join(', ')
+			const place = entry?.place
+			let pin = ''
+			if (place?.lat !== undefined) {
+				const position = `${place.lat.toFixed(3)}, ${place.lon.toFixed(3)}`
+				pin = t('cloudink', 'Pin at {position}', { position }, { escape: false })
+			} else if (place?.pin) {
+				pin = t('cloudink', 'pin not confirmed yet')
 			}
-		},
-
-		// Without a connection, write on in the draft; saving checks later
-		// whether the entry has changed
-		openOffline(left) {
-			const draft = readDraft(this.draftKey) ?? left
-			this.sources = draft?.from ?? []
-			if (!draft) {
-				this.loadError = true
-				return
-			}
-			this.apply(draft)
-			this.base = draft.base ?? ''
-			this.lastSent = draft.sent ?? null
-			this.dirty = true
-			this.saveState = 'error'
-			this.retryTimer = setTimeout(() => this.save(), RETRY_DELAY_MS)
+			const where = [place?.name, pin].filter(Boolean).join(' · ')
+			const facts = [
+				feeling && `${t('cloudink', 'Mood')}: ${feeling}`,
+				where && `${t('cloudink', 'Place')}: ${where}`,
+				names.length > 0 && `${t('cloudink', 'Activities')}: ${names.join(', ')}`,
+			].filter(Boolean).join('\n')
+			return [facts, entry?.content].filter(Boolean).join('\n\n') || t('cloudink', 'This version is empty.')
 		},
 
 		onOnline() {
-			if (this.loadError) {
-				this.load()
-			} else {
-				this.save()
+			this.day.retry()
+		},
+
+		onStored(shown) {
+			if (shown) {
+				// Nothing is at risk any more
+				this.blocked = null
+				this.flashSaved()
 			}
-		},
-
-		onContent(value) {
-			this.prompts = keptPrompts(this.prompts, this.content, value)
-			this.content = value
-			this.markDirty()
-		},
-
-		onMood(value) {
-			this.mood = value
-			this.markDirty()
-		},
-
-		onWord(value) {
-			this.moodWord = value
-			this.markDirty()
-		},
-
-		async lookUpWeather(entry) {
-			// Once per position, also when nothing is found
-			const key = entry && `${entry.date}:${entry.place?.lat},${entry.place?.lon}`
-			if (!this.settings.weather || entry?.place?.lat === undefined || entry.weather || key === this.weatherAsked) {
-				return
-			}
-			this.weatherAsked = key
-			try {
-				const weather = await fetchWeather(entry.date)
-				if (entry.date === this.date) {
-					this.weather = weather
-				}
-			} catch (e) {
-				console.error('Cloudink: no weather', e)
-			}
-		},
-
-		onPlace(value) {
-			if (value?.lat !== this.place?.lat || value?.lon !== this.place?.lon) {
-				this.weather = null
-				// Also a position asked for before needs its weather again
-				this.weatherAsked = null
-			}
-			this.place = value
-			this.markDirty()
-		},
-
-		onActivities(value) {
-			this.activities = value
-			this.markDirty()
+			this.summary.refresh()
 		},
 
 		insertLine(line) {
-			this.content = appendLine(this.content, line)
-			this.markDirty()
-			this.$refs.editor?.setContent(this.content)
+			this.day.insert(appendLine(this.day.content, line))
+			this.$refs.editor?.setContent(this.day.content)
 		},
 
 		answer() {
@@ -650,180 +480,8 @@ export default {
 		},
 
 		useTemplate(tpl) {
-			this.content = appendQuestions(this.content, tpl.questions)
-			this.prompts = [...this.prompts, ...tpl.questions]
-			this.markDirty()
-			this.$refs.editor?.setContent(this.content)
-		},
-
-		markDirty() {
-			this.dirty = true
-			this.lastInput = Date.now()
-			if (this.saveState !== 'error') {
-				this.saveState = 'idle'
-			}
-			clearTimeout(this.saveTimer)
-			// Only a question on a day the server does not have: nothing to keep
-			if (!this.conflict && !this.base && !this.lastSent && sameEntry(withoutBareQuestions(this.current()), null)) {
-				this.dirty = false
-				this.saveState = 'idle'
-				clearTimeout(this.retryTimer)
-				this.discardDraft()
-				return
-			}
-			this.storeDraft()
-			if (!this.conflict) {
-				this.saveTimer = setTimeout(() => this.save(), SAVE_DELAY_MS)
-			}
-		},
-
-		storeDraft() {
-			this.draftStored = writeDraft(this.draftKey, {
-				...this.current(),
-				base: this.base,
-				sent: this.lastSent,
-				at: Date.now(),
-				from: this.sources,
-			})
-		},
-
-		// The server has this text, or the user does not want it
-		discardDraft() {
-			removeDraft(this.draftKey)
-			releaseDrafts(this.sources)
-			this.sources = []
-		},
-
-		async save() {
-			clearTimeout(this.saveTimer)
-			clearTimeout(this.retryTimer)
-			if (this.conflict) {
-				return
-			}
-			if (this.savePromise) {
-				// One save at a time; the newest text follows when this one is done
-				await this.savePromise.catch(() => {})
-			}
-			if (!this.dirty || this.savePromise) {
-				await this.savePromise?.catch(() => {})
-				return
-			}
-			const date = this.date
-			const key = this.draftKey
-			const payload = withoutBareQuestions(this.current())
-			const sentBefore = this.lastSent
-			const sources = this.sources
-			this.lastSent = payload
-			this.storeDraft()
-			this.dirty = false
-			this.saveState = 'saving'
-			this.savePromise = saveEntry(date, { ...payload, base: this.base })
-			let again = false
-			try {
-				const saved = await this.savePromise
-				// What was sent follows from the drafts copied, so they are done
-				releaseDrafts(sources)
-				if (this.sources === sources) {
-					this.sources = []
-				}
-				if (date === this.date) {
-					this.base = saved?.version ?? ''
-					if (sameEntry(withoutBareQuestions(this.current()), payload)) {
-						// All on the server, also an older copy is of no use now
-						removeDraft(key)
-					} else {
-						this.storeDraft()
-					}
-					this.saveState = 'saved'
-					this.weather = saved?.weather ?? null
-					this.lookUpWeather(saved)
-					// Nothing is at risk any more
-					this.blocked = null
-					this.flashSaved()
-				}
-				this.summary.refresh()
-			} catch (e) {
-				console.error('Cloudink: saving failed', e)
-				if (date === this.date) {
-					this.dirty = true
-					again = this.onSaveError(e, sentBefore)
-				}
-			} finally {
-				this.savePromise = null
-			}
-			if (again) {
-				await this.save()
-			}
-		},
-
-		/**
-		 * @param {object} error of the request
-		 * @param {object|null} sentBefore what the request before sent
-		 * @return {boolean} true to save again at once
-		 */
-		onSaveError(error, sentBefore) {
-			if (error.response?.status !== 409) {
-				this.saveState = 'error'
-				this.retryTimer = setTimeout(() => this.save(), RETRY_DELAY_MS)
-				return false
-			}
-			const theirs = error.response.data?.entry ?? { content: '', mood: null, moodWord: null, version: '' }
-			this.saveState = 'idle'
-			if (sentBefore && sameEntry(theirs, sentBefore)) {
-				// Our own earlier write; only its answer got lost
-				this.base = theirs.version
-				return true
-			}
-			this.conflict = theirs
-			this.lastSent = sentBefore
-			this.storeDraft()
-			return false
-		},
-
-		keepMine() {
-			this.base = this.conflict.version
-			this.conflict = null
-			this.markDirty()
-			this.save()
-		},
-
-		keepTheirs() {
-			this.apply(this.conflict)
-			this.base = this.conflict.version
-			this.conflict = null
-			this.lastSent = null
-			this.dirty = false
-			this.discardDraft()
-			this.generation++
-		},
-
-		// Values of the other version that only fit into the text
-		describeOther({ mood, moodWord, place }) {
-			const lines = []
-			const feeling = [mood && moodByValue(mood).label(), moodWord].filter(Boolean).join(', ')
-			if (feeling) {
-				lines.push(t('cloudink', 'Mood in the other version: {value}', { value: feeling }, { escape: false }))
-			}
-			if (place) {
-				const value = place.name || `${place.lat}, ${place.lon}`
-				lines.push(t('cloudink', 'Place in the other version: {value}', { value }, { escape: false }))
-			}
-			return lines.join('\n\n')
-		},
-
-		keepBoth() {
-			this.apply(combineEntries(this.conflict, this.current(), this.describeOther))
-			this.base = this.conflict.version
-			this.conflict = null
-			this.generation++
-			this.markDirty()
-			this.save()
-		},
-
-		async flush() {
-			if (this.dirty || this.savePromise) {
-				await this.save()
-			}
+			this.day.insert(appendQuestions(this.day.content, tpl.questions), tpl.questions)
+			this.$refs.editor?.setContent(this.day.content)
 		},
 
 		// Leaving is safe once the text is on the server or in the draft
@@ -832,15 +490,15 @@ export default {
 			if (sameDay) {
 				return true
 			}
-			await this.flush()
-			if (this.dirty && !this.draftStored) {
+			await this.day.flush()
+			if (this.day.dirty && !this.day.draftStored) {
 				this.blocked = to.fullPath
 				return false
 			}
 			// The status under the editor goes with the page, so say it once more
-			if (this.dirty) {
+			if (this.day.dirty) {
 				const date = formatDate(this.date)
-				showWarning(this.conflict
+				showWarning(this.day.conflict
 					? t('cloudink', 'The entry for {date} was changed somewhere else. Open it to choose a version.', { date })
 					: t('cloudink', 'The entry for {date} is not saved yet. It is kept in this browser and sent later.', { date }))
 			}
@@ -849,10 +507,7 @@ export default {
 
 		leaveAnyway() {
 			const target = this.blocked
-			clearTimeout(this.saveTimer)
-			clearTimeout(this.retryTimer)
-			this.dirty = false
-			this.conflict = null
+			this.day.abandon()
 			this.blocked = null
 			this.$router.push(target)
 		},
@@ -875,8 +530,8 @@ export default {
 				if (!onToday) {
 					return
 				}
-				const idle = Date.now() - this.lastInput > IDLE_MS
-				if (idle && !this.dirty && !this.savePromise) {
+				const idle = Date.now() - this.day.lastInput > IDLE_MS
+				if (idle && !this.day.unsaved) {
 					await this.$router.replace({ name: 'today' })
 				} else {
 					this.newDay = true
@@ -916,7 +571,7 @@ export default {
 		},
 
 		onBeforeUnload(event) {
-			if (this.dirty || this.savePromise) {
+			if (this.day.unsaved) {
 				// Usually the draft keeps it, but warn so nothing feels lost
 				event.preventDefault()
 			}
@@ -1111,14 +766,39 @@ export default {
 	color: var(--j-accent-soft-text);
 }
 
-.today__conflict summary {
-	cursor: pointer;
+.today__versions {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+	gap: 8px;
+	margin-top: 10px;
+
+	h3 {
+		margin: 0 0 4px;
+		font-size: 14px;
+		font-weight: 700;
+	}
+}
+
+.today__version {
+	min-width: 0;
+}
+
+.today__both {
+	font-size: 13px;
+}
+
+.cloudink .today__error p.today__both {
+	margin-top: 10px;
 }
 
 .today__other {
-	max-height: 200px;
+	max-height: 240px;
 	overflow: auto;
+	padding: 8px 10px;
+	border-radius: 10px;
+	background: var(--j-surface);
 	white-space: pre-wrap;
+	overflow-wrap: anywhere;
 	font-family: var(--j-font-text);
 	color: var(--j-text);
 }

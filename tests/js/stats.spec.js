@@ -28,6 +28,14 @@ describe('periodSeries', () => {
 		])
 	})
 
+	it('starts the week on Sunday where the locale does', () => {
+		// 2026-12-20 is a Sunday
+		expect(periodSeries(moods, '2026-12-22', 'week', 2, 0)).toEqual([
+			{ date: '2026-12-13', value: null, count: 0 },
+			{ date: '2026-12-20', value: 11 / 3, count: 3 },
+		])
+	})
+
 	it('groups by month and keeps empty months', () => {
 		expect(periodSeries(moods, '2026-12-22', 'month', 3).map((p) => [p.date, p.count])).toEqual([
 			['2026-10-01', 1],

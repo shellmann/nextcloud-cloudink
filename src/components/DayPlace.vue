@@ -13,7 +13,17 @@
 				:aria-describedby="searchable ? 'cloudink-place-hint' : undefined"
 				:enterkeyhint="searchable ? 'search' : 'done'"
 				@blur="leave"
-				@keydown.enter="done">
+				@keydown.enter.prevent="search">
+			<!-- The field keeps the focus: nothing moves under the pointer -->
+			<button
+				v-if="searchable"
+				type="button"
+				class="lb-pill place__go"
+				:disabled="!typed.trim()"
+				@mousedown.prevent
+				@click="search">
+				{{ t('cloudink', 'Search place') }}
+			</button>
 			<!-- Places written down before, without asking anyone. They keep the
 				focus in the field, so that a half typed name is not taken. -->
 			<fieldset
@@ -41,10 +51,11 @@
 				{{ t('cloudink', 'Use my current location') }}
 			</button>
 			<button
+				v-if="mapAvailable"
 				type="button"
 				class="lb-pill"
 				@click="picking = true">
-				{{ hasPosition ? t('cloudink', 'Change on the map') : t('cloudink', 'Choose on the map') }}
+				{{ hasPosition || pending ? t('cloudink', 'Change on the map') : t('cloudink', 'Choose on the map') }}
 			</button>
 			<button
 				v-if="modelValue"
@@ -60,11 +71,12 @@
 				{{ t('cloudink', 'Done') }}
 			</button>
 			<p v-if="searchable" id="cloudink-place-hint" class="place__hint">
-				{{ t('cloudink', 'Press Enter to see suggestions.') }}
+				{{ t('cloudink', 'Press Enter or “Search place” to see suggestions.') }}
 			</p>
 		</template>
 		<button
 			v-else-if="!modelValue"
+			ref="add"
 			type="button"
 			class="lb-pill"
 			@click="open">
@@ -92,8 +104,41 @@
 			</button>
 		</p>
 		<span class="place__status" role="status">{{ status }}</span>
+		<!-- Suggestions appear by themselves: screen readers are told -->
+		<span class="hidden-visually" role="status">{{ offered }}</span>
 
-		<!-- A typed name may be several places: the user says which one -->
+		<!-- Right below the new name: whether the pin of the old one still fits -->
+		<fieldset v-if="pending" class="place__suggestions place__pin">
+			<legend>{{ t('cloudink', 'Does the pin still fit?') }}</legend>
+			<p id="cloudink-pin-why" class="place__hint">
+				{{ t('cloudink', 'The name changed, so the pin may be somewhere else. Until you decide, the map and the weather do not use it.') }}
+			</p>
+			<div class="place__choices">
+				<button
+					type="button"
+					class="lb-pill place__keep-pin"
+					aria-describedby="cloudink-pin-why"
+					@click="keepPin">
+					{{ t('cloudink', 'Keep the pin') }}
+				</button>
+				<button
+					type="button"
+					class="lb-pill place__keep-name"
+					aria-describedby="cloudink-pin-why"
+					@click="keepName">
+					{{ t('cloudink', 'Remove the pin') }}
+				</button>
+			</div>
+		</fieldset>
+
+		<p v-if="failed" class="place__failed" role="alert">
+			{{ t('cloudink', 'The place search failed.') }}
+			<button type="button" class="lb-pill place__retry" @click="retry">
+				{{ retrying ? t('cloudink', 'Searching …') : t('cloudink', 'Try again') }}
+			</button>
+		</p>
+
+		<!-- A typed name may be several places: the user says which -->
 		<fieldset v-if="suggestions.length" class="place__suggestions place__search">
 			<legend>{{ t('cloudink', 'Which place do you mean?') }}</legend>
 			<button
@@ -105,24 +150,34 @@
 				<span class="place__suggestion-name">📍 {{ suggestion.name }}</span>
 				<span class="place__suggestion-detail">{{ suggestion.detail }}</span>
 			</button>
-			<button
-				type="button"
-				class="lb-pill"
-				@click="suggestions = []">
-				{{ t('cloudink', 'Only keep the name') }}
-			</button>
+			<!-- With a pin that waits, the choice stands above already -->
+			<div v-if="!pending" class="place__choices">
+				<button
+					v-if="hasPosition"
+					type="button"
+					class="lb-pill place__keep-pin"
+					@click="keepPin">
+					{{ t('cloudink', 'Keep the pin') }}
+				</button>
+				<button
+					type="button"
+					class="lb-pill place__keep-name"
+					@click="keepName">
+					{{ hasPosition ? t('cloudink', 'Remove the pin') : t('cloudink', 'Only keep the name') }}
+				</button>
+			</div>
 		</fieldset>
 
 		<PlacePicker
 			v-if="picking"
-			:start="hasPosition ? modelValue : null"
+			:start="hasPosition ? modelValue : modelValue?.pin ?? null"
 			@pick="pick"
 			@close="picking = false" />
 	</div>
 </template>
 
 <script>
-import { t } from '@nextcloud/l10n'
+import { n, t } from '@nextcloud/l10n'
 import { defineAsyncComponent } from 'vue'
 import { fetchPlaceName, fetchPlaces, searchPlaces } from '../api.js'
 import { useSettingsStore } from '../stores/settings.js'
@@ -153,11 +208,16 @@ export default {
 	emits: ['update:modelValue'],
 
 	data() {
-		return { editing: false, locating: false, picking: false, naming: false, status: '', typed: '', suggestions: [], places: null }
+		return { editing: false, locating: false, picking: false, naming: false, status: '', typed: '', suggestions: [], places: null, failed: false, retrying: false }
 	},
 
 	computed: {
 		canLocate,
+
+		// Without a valid address there is no map to choose on
+		mapAvailable() {
+			return useSettingsStore().mapAvailable
+		},
 
 		// Whether typed names can be looked up, which the map's permission covers
 		searchable() {
@@ -172,8 +232,23 @@ export default {
 				: []
 		},
 
+		// How many suggestions are there to choose from, '' for none
+		offered() {
+			const count = this.suggestions.length || this.own.length
+			if (count) {
+				return n('cloudink', '%n place to choose from below', '%n places to choose from below', count)
+			}
+			return this.pending ? t('cloudink', 'Does the pin still fit?') : ''
+		},
+
 		hasPosition() {
 			return this.modelValue?.lat !== undefined
+		},
+
+		// The place got another name and its pin waits for the user's yes. It is
+		// part of the day, so the question is there again after leaving
+		pending() {
+			return Boolean(this.modelValue?.pin)
 		},
 
 		// The name of the place, or its coordinates as long as there is none
@@ -256,26 +331,78 @@ export default {
 		setName(value) {
 			const name = value.trim()
 			this.typed = name
-			if (name === (this.latest?.name ?? '')) {
+			const before = this.latest
+			if (name === (before?.name ?? '')) {
 				return
 			}
-			const place = { ...this.latest, name, auto: false }
+			const { lat, lon, pin: aside, ...rest } = before ?? {}
+			const pin = lat === undefined ? aside : { lat, lon }
+			let place = { ...rest, name, auto: false }
 			if (!name) {
 				delete place.name
 			}
-			this.status = ''
-			this.suggestions = []
+			if (pin && name && before.name) {
+				// The new name may be another place: until the user says so, the
+				// pin is used neither for the map nor for the weather
+				place.pin = pin
+			} else if (pin) {
+				place = { ...place, ...pin }
+			}
+			this.clearOffers()
 			this.update(place.name || place.lat !== undefined ? place : null)
-			this.suggest()
 		},
 
 		done() {
 			this.setName(this.typed)
-			// Also for a name that was saved without a position
-			if (this.latest?.lat === undefined) {
-				this.suggest()
-			}
 			this.editing = false
+			this.focusSummary()
+		},
+
+		// Enter asks for suggestions; nothing else sends the name anywhere
+		search() {
+			this.done()
+			this.suggest()
+		},
+
+		// Also an answer still on its way no longer counts
+		clearOffers() {
+			this.status = ''
+			this.suggestions = []
+			this.failed = false
+			this.retrying = false
+			this.searching = null
+			this.round = (this.round ?? 0) + 1
+		},
+
+		keepPin() {
+			const pin = this.latest?.pin
+			this.clearOffers()
+			this.editing = false
+			if (pin) {
+				this.update({ name: this.latest.name, auto: false, lat: pin.lat, lon: pin.lon })
+			}
+			this.focusSummary()
+		},
+
+		// Without position, and so without weather of another place
+		keepName() {
+			this.clearOffers()
+			this.editing = false
+			if (this.latest?.lat !== undefined || this.latest?.pin) {
+				this.update({ name: this.latest.name, auto: false })
+			}
+			this.focusSummary()
+		},
+
+		// What had the focus is gone: on to the place's own button, unless the
+		// user is already somewhere else
+		focusSummary() {
+			this.$nextTick(() => {
+				const active = document.activeElement
+				if (!active || active === document.body || this.$el.contains(active)) {
+					(this.$refs.change ?? this.$refs.add)?.focus()
+				}
+			})
 		},
 
 		// Offers the villages and towns a typed name may mean
@@ -287,44 +414,58 @@ export default {
 				return
 			}
 			this.searching = name
+			const round = this.round ?? 0
 			try {
 				const near = before.lat !== undefined
 					? before
-					: newestPlace(await this.loadPlaces())
+					: before.pin ?? newestPlace(await this.loadPlaces())
 				const places = await searchPlaces(name, near)
-				// Meanwhile renamed, moved or left
+				// Meanwhile answered, renamed, moved or left
 				const now = this.latest
-				if (this.gone || now?.name !== name || now.lat !== before.lat || now.lon !== before.lon) {
+				if (this.gone || round !== (this.round ?? 0) || now?.name !== name || now.lat !== before.lat || now.lon !== before.lon) {
 					return
 				}
 				this.suggestions = places
-				if (places.length === 0 && now.lat === undefined) {
+				this.failed = false
+				if (places.length === 0 && now.lat === undefined && !now.pin) {
 					this.status = t('cloudink', 'No place is called so. You can choose it on the map.')
 				}
 			} catch (e) {
 				console.error('Cloudink: no places for the name', e)
+				if (!this.gone && round === (this.round ?? 0) && this.latest?.name === name) {
+					this.failed = true
+				}
 			} finally {
-				if (this.searching === name) {
+				if (round === (this.round ?? 0)) {
 					this.searching = null
 				}
 			}
 		},
 
+		// The button stays while it asks, so that the focus is not lost
+		async retry() {
+			this.retrying = true
+			await this.suggest()
+			this.retrying = false
+			if (!this.failed) {
+				this.focusSummary()
+			}
+		},
+
 		// The pin, and with it the weather, goes to the chosen place
 		take({ lat, lon, name }) {
-			this.suggestions = []
-			this.status = ''
+			this.clearOffers()
 			this.editing = false
 			this.typed = name
 			this.update({ lat, lon, name, auto: false })
-			this.$nextTick(() => this.$refs.change?.focus())
+			this.focusSummary()
 		},
 
 		remove() {
 			this.editing = false
-			this.status = ''
-			this.suggestions = []
+			this.clearOffers()
 			this.update(null)
+			this.focusSummary()
 		},
 
 		pick(position) {
@@ -353,10 +494,10 @@ export default {
 				&& (before?.lat === undefined || samePosition(before, position))
 				&& before?.name
 			const place = { ...position, ...(own && { name: own, auto: false }) }
-			this.status = ''
-			this.suggestions = []
+			this.clearOffers()
 			this.editing = false
 			this.update(place)
+			this.focusSummary()
 			if (!own) {
 				this.lookUp(place)
 			}
@@ -424,6 +565,26 @@ export default {
 .place__suggestions legend {
 	margin-bottom: 6px;
 	color: var(--j-text-soft);
+}
+
+.place__pin legend {
+	font-weight: 700;
+	color: var(--j-text);
+}
+
+.place__choices {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.place__failed {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	margin: 0;
 }
 
 .cloudink .place__suggestion {

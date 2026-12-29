@@ -205,7 +205,7 @@
 </template>
 
 <script>
-import { getCanonicalLocale, t } from '@nextcloud/l10n'
+import { getCanonicalLocale, getFirstDay, t } from '@nextcloud/l10n'
 import MoodChart from '../components/MoodChart.vue'
 import { fetchMoods } from '../api.js'
 import { useSettingsStore } from '../stores/settings.js'
@@ -273,7 +273,7 @@ export default {
 			if (this.unit === 'day') {
 				return daySeries(this.moods, today, this.dayCount)
 			}
-			return periodSeries(this.moods, today, this.unit, this.unit === 'week' ? 26 : 24)
+			return periodSeries(this.moods, today, this.unit, this.unit === 'week' ? 26 : 24, getFirstDay())
 		},
 
 		rangeText() {
@@ -287,7 +287,9 @@ export default {
 
 		weekdays() {
 			// Rounded as shown, so that "0" has no bar
-			const list = weekdayDeviation(this.moods).map((d) => ({
+			const fromMonday = weekdayDeviation(this.moods)
+			// In the order of the user's week, which may start on Sunday
+			const list = fromMonday.map((_, i) => fromMonday[(i + getFirstDay() + 6) % 7]).map((d) => ({
 				...d,
 				deviation: d.deviation === null ? null : Math.round(d.deviation * 10) / 10,
 			}))

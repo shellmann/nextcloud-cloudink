@@ -1,0 +1,32 @@
+# The throwaway instance of tests/integration/run.mjs, which sets the variables:
+# the port, the folder of the app, and passwords made up for each run.
+services:
+  db:
+    image: mariadb:11
+    environment:
+      MARIADB_ROOT_PASSWORD: ${CLOUDINK_TEST_PASSWORD:-}
+      MARIADB_DATABASE: nextcloud
+      MARIADB_USER: nextcloud
+      MARIADB_PASSWORD: ${CLOUDINK_TEST_PASSWORD:-}
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      retries: 40
+
+  nextcloud:
+    image: nextcloud:35
+    ports:
+      - "127.0.0.1:${CLOUDINK_PORT:-8082}:80"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      MYSQL_HOST: db
+      MYSQL_DATABASE: nextcloud
+      MYSQL_USER: nextcloud
+      MYSQL_PASSWORD: ${CLOUDINK_TEST_PASSWORD:-}
+      NEXTCLOUD_ADMIN_USER: admin
+      NEXTCLOUD_ADMIN_PASSWORD: ${CLOUDINK_TEST_PASSWORD:-}
+      NEXTCLOUD_TRUSTED_DOMAINS: localhost
+    volumes:
+      - ${CLOUDINK_APP_DIR:-../..}:/var/www/html/custom_apps/cloudink

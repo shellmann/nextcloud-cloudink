@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import DayAttachments from '../../src/components/DayAttachments.vue'
+import { useLockStore } from '../../src/stores/lock.js'
 import { useRecordingsStore } from '../../src/stores/recordings.js'
 
 vi.mock('@nextcloud/auth', () => ({ getCurrentUser: () => ({ uid: 'anna' }) }))
@@ -76,6 +77,53 @@ describe('voice note', () => {
 		expect(unloadIsStopped(wrapper)).toBe(false)
 		Recorder.last.handOver()
 		expect(useRecordingsStore().items).toHaveLength(0)
+	})
+
+	// The browser asks for permission; the answer comes after something else
+	async function answeredAfter(meanwhile) {
+		wrapper.vm.stop(false)
+		Recorder.last = null
+		const track = { stop: vi.fn() }
+		let grant
+		navigator.mediaDevices.getUserMedia = () => new Promise((resolve) => {
+			grant = resolve
+		})
+		const asking = wrapper.vm.record()
+		await meanwhile()
+		await flushPromises()
+		grant({ getTracks: () => [track] })
+		await asking
+		return track
+	}
+
+	function expectSilence(track) {
+		expect(Recorder.last).toBeNull()
+		expect(track.stop).toHaveBeenCalled()
+		expect(wrapper.vm.recording).toBe(false)
+		expect(useRecordingsStore().live).toBe(false)
+	}
+
+	it('does not start on a page locked while the browser asked', async () => {
+		useLockStore().enabled = true
+
+		expectSilence(await answeredAfter(() => useLockStore().lockAll()))
+	})
+
+	it('does not start either when the page was unlocked again before the answer', async () => {
+		useLockStore().enabled = true
+
+		expectSilence(await answeredAfter(async () => {
+			useLockStore().lockAll()
+			await flushPromises()
+			useLockStore().locked = false
+		}))
+	})
+
+	it('does not start after the day was left and come back to', async () => {
+		expectSilence(await answeredAfter(async () => {
+			await wrapper.setProps({ date: '2026-12-20' })
+			await wrapper.setProps({ date: '2026-12-21' })
+		}))
 	})
 
 	it('is kept when the recorder stops by itself', () => {

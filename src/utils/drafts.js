@@ -8,6 +8,7 @@
  * So a wrong guess about which tabs are open can never lose anything.
  */
 
+import { roundDegrees } from './places.js'
 import { mergedPrompts, withoutBareQuestions } from './prompts.js'
 import { openTabs, tabId } from './tabs.js'
 
@@ -33,10 +34,28 @@ function browserStorage() {
 	return window.localStorage
 }
 
+// The server cleans what it is sent, see EntryService. Two entries are the same
+// when nothing of what differs would be left of it there: both sides are held
+// to the cases in tests/fixtures/same-entry.json
+
+/** @param {string} text as PHP's trim: a non-breaking space is not a blank */
+const trimmed = (text) => text.replace(/^[ \t\n\r\0\v]+|[ \t\n\r\0\v]+$/g, '')
+
+/** @param {?string} text a word or a name, which is one line */
+// eslint-disable-next-line no-control-regex
+const oneLine = (text) => trimmed((text ?? '').replace(/[\x00-\x1F\x7F]+/g, ' '))
+
+/** @param {?number} value of a coordinate */
+const degrees = (value) => value === undefined || value === null ? null : roundDegrees(value)
+
 /** @param {object|null|undefined} place of an entry */
 function placeParts(place) {
-	const parts = [place?.lat ?? null, place?.lon ?? null, (place?.name ?? '').trim()]
-	return parts[0] === null && parts[2] === '' ? null : parts
+	const lat = degrees(place?.lat)
+	const lon = degrees(place?.lon)
+	const name = oneLine(place?.name)
+	// A pin only waits beside a name that has no position
+	const pin = name !== '' && lat === null ? place?.pin : undefined
+	return lat === null && name === '' ? null : [lat, lon, name, degrees(pin?.lat), degrees(pin?.lon)]
 }
 
 /** @param {object|null|undefined} place with whether its name was looked up */
@@ -47,15 +66,17 @@ function storedPlace(place) {
 
 /** @param {object|null} e the way the server stores it */
 function normalized(e) {
-	const content = (e?.content ?? '').trim() === '' ? '' : e.content
+	// eslint-disable-next-line no-control-regex
+	const text = (e?.content ?? '').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
+	const content = trimmed(text) === '' ? '' : text
 	return JSON.stringify([
 		content,
 		e?.mood ?? null,
-		(e?.moodWord ?? '').trim(),
-		[...(e?.activities ?? [])].sort(),
+		oneLine(e?.moodWord),
+		[...new Set(e?.activities ?? [])].sort(),
 		storedPlace(e?.place),
 		// Whether a line was put there by the app decides if it counts
-		content === '' ? [] : [...(e?.prompts ?? [])].sort(),
+		content === '' ? [] : (e?.prompts ?? []).filter((prompt) => trimmed(prompt) !== '').sort(),
 	])
 }
 
@@ -272,6 +293,22 @@ export function resolveDraft(draft, entry) {
 }
 
 /**
+ * Whether one text already holds the other: it starts with all of it, followed
+ * by nothing but new lines or by a new paragraph. Nothing is evened out, as
+ * blank lines and spaces can mean something in Markdown, so the longer of two
+ * texts is the one kept.
+ *
+ * @param {string} text the longer one
+ * @param {string} other the one to find
+ * @return {boolean}
+ */
+function startsWithAll(text, other) {
+	const rest = text.slice(other.length)
+	return other.trim() === ''
+		|| (text.startsWith(other) && (/^\n*$/.test(rest) || rest.startsWith('\n\n')))
+}
+
+/**
  * Both versions of a day in one, so that nothing is lost. There is room for one
  * mood, word and place: where the two differ, this device's stay, and the other
  * version's are written into the text.
@@ -286,9 +323,9 @@ export function combineEntries(theirs, mine, describe) {
 	const a = theirs.content ?? ''
 	const b = mine.content ?? ''
 	let content = [a, b].filter((text) => text.trim() !== '').join('\n\n')
-	if (a.includes(b.trim())) {
+	if (startsWithAll(a, b)) {
 		content = a
-	} else if (b.includes(a.trim())) {
+	} else if (startsWithAll(b, a)) {
 		content = b
 	}
 

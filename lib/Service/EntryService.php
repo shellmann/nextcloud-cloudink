@@ -68,8 +68,9 @@ class EntryService {
 			$nextPlace = $place ?? $existing?->placeData() ?? [];
 			// Without text there is no question in it
 			$nextPrompts = $content === null ? [] : $prompts ?? $existing?->promptList() ?? [];
-			$empty = $content === null && $mood === null && $moodWord === null && $nextActivities === [] && $nextPlace === [];
-			$next = $empty ? '' : Entry::versionOf($content, $mood, $moodWord, $nextActivities, $nextPlace, $nextPrompts);
+			$next = self::versionAfter($content, $mood, $moodWord, $nextActivities, $nextPlace, $nextPrompts);
+			// Nothing of it: the day has no entry
+			$empty = $next === '';
 			if (self::isStale($base, $existing?->version() ?? '', $next)) {
 				throw new ConflictException($existing);
 			}
@@ -111,6 +112,18 @@ class EntryService {
 			}
 		}
 		throw new ConflictException($this->mapper->findByDate($userId, $date));
+	}
+
+	/**
+	 * The version a day has with these cleaned values, '' when there is nothing
+	 * of it. The browser decides with drafts.js whether two entries are the same
+	 * to the server; tests/fixtures/same-entry.json holds both to one answer.
+	 */
+	public static function versionAfter(?string $content, ?int $mood, ?string $moodWord, array $activities, array $place, array $prompts): string {
+		if ($content === null && $mood === null && $moodWord === null && $activities === [] && $place === []) {
+			return '';
+		}
+		return Entry::versionOf($content, $mood, $moodWord, $activities, $place, $prompts);
 	}
 
 	private static function fill(Entry $entry, ?string $content, ?int $mood, ?string $moodWord, array $activities, array $place, array $prompts): void {
@@ -166,6 +179,16 @@ class EntryService {
 	}
 
 	/**
+	 * A coordinate to about a metre; more would only be noise. Not round(): for
+	 * values on a boundary it and the browser disagree, and roundDegrees in
+	 * places.js has to get the same. Plain arithmetic does on both sides.
+	 */
+	public static function degrees(float $value): float {
+		// + 0.0: no negative zero
+		return ($value < 0 ? -1 : 1) * floor(abs($value) * 1e5 + 0.5) / 1e5 + 0.0;
+	}
+
+	/**
 	 * Coordinates, a name, both or nothing. `auto` remembers where the name came
 	 * from: true when it was looked up, false when the user decided on it.
 	 *
@@ -179,9 +202,8 @@ class EntryService {
 			if (!is_numeric($lat) || !is_numeric($lon) || abs((float)$lat) > 90 || abs((float)$lon) > 180) {
 				throw new InvalidInputException('invalid coordinates');
 			}
-			// About a metre; more would only be noise
-			$clean['lat'] = round((float)$lat, 5);
-			$clean['lon'] = round((float)$lon, 5);
+			$clean['lat'] = self::degrees((float)$lat);
+			$clean['lon'] = self::degrees((float)$lon);
 		}
 		$name = $place['name'] ?? '';
 		if (!is_string($name)) {
@@ -190,6 +212,16 @@ class EntryService {
 		$name = trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $name) ?? '');
 		if ($name !== '') {
 			$clean['name'] = mb_substr($name, 0, self::MAX_PLACE_LENGTH);
+		}
+		// The pin of a place that got another name: kept aside, and used nowhere,
+		// until the user says it still fits
+		$pin = $place['pin'] ?? null;
+		if ($pin !== null && isset($clean['name']) && !isset($clean['lat'])) {
+			$pin = is_array($pin) ? self::cleanPlace(['lat' => $pin['lat'] ?? null, 'lon' => $pin['lon'] ?? null]) : [];
+			if (!isset($pin['lat'])) {
+				throw new InvalidInputException('invalid coordinates');
+			}
+			$clean['pin'] = $pin;
 		}
 		if ($clean !== [] && is_bool($place['auto'] ?? null)) {
 			$clean['auto'] = $place['auto'];
@@ -217,11 +249,15 @@ class EntryService {
 	}
 
 	/**
-	 * Whether two places have the same coordinates. A whole number comes back
-	 * from the database as an integer, a new one is a float.
+	 * Whether two places have the same coordinates, those of a pin set aside
+	 * included: its weather stays until the pin is given up. A whole number
+	 * comes back from the database as an integer, a new one is a float.
 	 */
 	public static function samePosition(array $a, array $b): bool {
-		$point = static fn (array $place) => isset($place['lat'], $place['lon']) ? [(float)$place['lat'], (float)$place['lon']] : null;
+		$point = static function (array $place): ?array {
+			$at = isset($place['lat']) ? $place : ($place['pin'] ?? []);
+			return isset($at['lat'], $at['lon']) ? [(float)$at['lat'], (float)$at['lon']] : null;
+		};
 		return $point($a) === $point($b);
 	}
 

@@ -204,13 +204,20 @@ class ImportService {
 	}
 
 	/**
-	 * Whether the text is already there as whole paragraphs. A part of a
-	 * sentence or a line that also occurs in a longer one does not count: that
-	 * is a different text.
+	 * Whether the text is already there as whole paragraphs, exactly as it is.
+	 * Nothing is evened out: blank lines and spaces can mean something in
+	 * Markdown, and a text added twice is seen, one left out is not. Only the
+	 * kind of line break and a single one at the very end do not count.
 	 */
 	private static function hasBlocks(string $content, string $text): bool {
-		$blocks = static fn (string $s) => "\n\n" . trim((string)preg_replace('/\n{2,}/', "\n\n", str_replace("\r\n", "\n", $s))) . "\n\n";
+		$blocks = static fn (string $s) => "\n\n" . preg_replace('/\n$/D', '', str_replace("\r\n", "\n", $s)) . "\n\n";
 		return str_contains($blocks($content), $blocks($text));
+	}
+
+	/** The second text as a new paragraph below the first, both as they are */
+	private static function below(string $first, string $second): string {
+		$gap = str_ends_with($first, "\n\n") ? '' : (str_ends_with($first, "\n") ? "\n" : "\n\n");
+		return $first . $gap . $second;
 	}
 
 	/**
@@ -229,7 +236,7 @@ class ImportService {
 				$content = $imported['content'];
 				$prompts = $imported['prompts'] ?? [];
 			} elseif (!self::hasBlocks($content, $imported['content'])) {
-				$content = rtrim($content) . "\n\n" . $imported['content'];
+				$content = self::below($content, $imported['content']);
 				$prompts = [...$prompts, ...($imported['prompts'] ?? [])];
 			}
 		}

@@ -28,6 +28,15 @@ class SettingsController extends Controller {
 		$this->userId = $userSession->getUser()?->getUID();
 	}
 
+	/** As they are now: another tab or device may have changed them */
+	#[NoAdminRequired]
+	public function index(): JSONResponse {
+		if ($this->userId === null) {
+			return new JSONResponse(['error' => 'Not authenticated'], Http::STATUS_UNAUTHORIZED);
+		}
+		return new JSONResponse($this->settings->get($this->userId));
+	}
+
 	/** Only the settings in the request are changed */
 	#[NoAdminRequired]
 	public function update(): JSONResponse {

@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace OCA\Cloudink\Service;
 
-use OC\Files\Search\SearchBinaryOperator;
-use OC\Files\Search\SearchComparison;
-use OC\Files\Search\SearchQuery;
 use OCA\Cloudink\Photos\PhotoDay;
+use OCA\Cloudink\Photos\Search\BinaryOperator;
+use OCA\Cloudink\Photos\Search\Comparison;
+use OCA\Cloudink\Photos\Search\Query;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
@@ -72,19 +72,17 @@ class PhotoService {
 
 		$ranges = array_map(function (string $day) {
 			$start = (new \DateTimeImmutable($day . ' 00:00:00 UTC'))->getTimestamp();
-			return new SearchBinaryOperator(ISearchBinaryOperator::OPERATOR_AND, [
-				new SearchComparison(ISearchComparison::COMPARE_GREATER_THAN_EQUAL, self::DATE_KEY, $start - self::ZONE_SECONDS, IMetadataQuery::EXTRA),
-				new SearchComparison(ISearchComparison::COMPARE_LESS_THAN, self::DATE_KEY, $start + 86400 + self::ZONE_SECONDS, IMetadataQuery::EXTRA),
+			return new BinaryOperator(ISearchBinaryOperator::OPERATOR_AND, [
+				new Comparison(ISearchComparison::COMPARE_GREATER_THAN_EQUAL, self::DATE_KEY, $start - self::ZONE_SECONDS, IMetadataQuery::EXTRA),
+				new Comparison(ISearchComparison::COMPARE_LESS_THAN, self::DATE_KEY, $start + 86400 + self::ZONE_SECONDS, IMetadataQuery::EXTRA),
 			]);
 		}, $days);
-		$query = new SearchQuery(
-			new SearchBinaryOperator(ISearchBinaryOperator::OPERATOR_AND, [
-				new SearchComparison(ISearchComparison::COMPARE_LIKE, 'mimetype', 'image/%'),
-				new SearchBinaryOperator(ISearchBinaryOperator::OPERATOR_OR, $ranges),
+		$query = new Query(
+			new BinaryOperator(ISearchBinaryOperator::OPERATOR_AND, [
+				new Comparison(ISearchComparison::COMPARE_LIKE, 'mimetype', 'image/%'),
+				new BinaryOperator(ISearchBinaryOperator::OPERATOR_OR, $ranges),
 			]),
 			self::MAX_FILES,
-			0,
-			[],
 			$user,
 		);
 

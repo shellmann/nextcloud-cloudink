@@ -289,6 +289,9 @@ export default {
 			} else if (this.recordings[day]) {
 				parts.push(n('cloudink', '%n voice note', '%n voice notes', this.recordings[day]))
 			}
+			if (this.photos[day]) {
+				parts.push(t('cloudink', 'Photo'))
+			}
 			return parts.join(', ')
 		},
 	},

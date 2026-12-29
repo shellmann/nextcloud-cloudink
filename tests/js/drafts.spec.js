@@ -84,7 +84,19 @@ describe('drafts', () => {
 	it('combines two versions without losing text', () => {
 		expect(combineEntries({ content: 'A', mood: 2 }, { content: 'B', mood: null }, describe_))
 			.toEqual({ content: 'A\n\nB', mood: 2, moodWord: '', activities: [], place: null })
-		expect(combineEntries({ content: 'A' }, { content: 'A and more' }, describe_).content).toBe('A and more')
+		expect(combineEntries({ content: 'A' }, { content: 'A\n\nand more' }, describe_).content).toBe('A\n\nand more')
+		expect(combineEntries({ content: 'A\n\nB\n' }, { content: 'A' }, describe_).content).toBe('A\n\nB\n')
+		// New lines at the end stay, they may belong to a code block
+		expect(combineEntries({ content: '```\ncode' }, { content: '```\ncode\n\n' }, describe_).content).toBe('```\ncode\n\n')
+		expect(combineEntries({ content: '```\ncode\n' }, { content: '```\ncode' }, describe_).content).toBe('```\ncode\n')
+		// Blank lines in a code block are part of it
+		const code = (gap) => `\`\`\`\nx${gap}y\n\`\`\``
+		expect(combineEntries({ content: code('\n\n') }, { content: code('\n\n\n') }, describe_).content)
+			.toBe(`${code('\n\n')}\n\n${code('\n\n\n')}`)
+		// A part of a text is no copy of it
+		expect(combineEntries({ content: 'he' }, { content: 'the' }, describe_).content).toBe('he\n\nthe')
+		expect(combineEntries({ content: 'the' }, { content: 'he' }, describe_).content).toBe('the\n\nhe')
+		expect(combineEntries({ content: 'A' }, { content: 'A and more' }, describe_).content).toBe('A\n\nA and more')
 		expect(combineEntries({ content: '' }, { content: 'B' }, describe_).content).toBe('B')
 	})
 

@@ -10,7 +10,7 @@ use OCP\DB\Types;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
-/** v0.7.2 — the writing prompts the app put into an entry */
+/** v0.1.0 — the writing prompts the app put into an entry */
 class Version000004Date20261222 extends SimpleMigrationStep {
 
 	public function changeSchema(IOutput $output, Closure $schemaClosure, array $options): ?ISchemaWrapper {

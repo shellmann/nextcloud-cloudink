@@ -35,8 +35,8 @@ coverage/
 !.env.example
 
 # Local Docker dev environment (machine-local, plaintext test passwords)
-docker-compose.yml
-docker-compose.override.yml
+/docker-compose.yml
+/docker-compose.override.yml
 
 # Working material
 /design/

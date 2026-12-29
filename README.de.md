@@ -34,6 +34,38 @@ oder Stadtteil (Position auf etwa 100 m gerundet).
 
 Unterstützt wird nur die neueste Nextcloud-Version (derzeit 35).
 
+## Datenschutz und PIN-Sperre
+
+Einträge sind **nicht Ende-zu-Ende-verschlüsselt**: Der Server und wer ihn verwaltet, kann sie lesen.
+Einstellungen › Datenschutz sagt das und zeigt, ob die Dateiverschlüsselung von Nextcloud an ist.
+Sie betrifft Dateien, nicht die Datenbank. Für Festplatte, Datenbank und Sicherungen steht dort
+„Unbekannt“, bis du als Administrator etwas angibst. Cloudink prüft diese Angaben nicht:
+
+```bash
+occ config:app:set cloudink protection_disk --value=encrypted
+occ config:app:set cloudink protection_database --value=not-encrypted
+occ config:app:set cloudink protection_backups --value=encrypted
+```
+
+Mit dem Editor von Nextcloud Text ruft dein Server eine verlinkte Seite ab, um eine Vorschau zu zeigen:
+bei einem Link, der allein in einer Zeile steht, und wenn du auf einen Link klickst.
+Cloudink hat dafür keinen Schalter; `occ config:system:set reference_opengraph --value=false --type=boolean`
+schaltet die Vorschauen von Webseiten für den ganzen Server ab.
+
+Dort kann jede Person eine **PIN-Sperre** einschalten (4 bis 12 Ziffern). Sie verdeckt die Seite beim
+Öffnen von Cloudink und nach 1 bis 60 Minuten ohne Eingabe. Sie verschlüsselt nichts und schützt
+keine Daten vor dem Server, seiner Administration oder anderen mit technischem Zugriff; Fotos und
+Sprachnotizen bleiben in „Dateien“ sichtbar. Gespeichert wird nur ein Hash der PIN, die Versuche zählt
+der Server. Eine vergessene PIN hebt man auf dem Sperrbildschirm mit dem Nextcloud-Passwort auf, oder
+die Administration mit:
+
+```bash
+occ user:setting <user> cloudink lock_pin --delete
+```
+
+Noch nicht gespeicherter Text und noch nicht hochgeladene Sprachnotizen liegen im Browser. Beim
+Abmelden von Nextcloud werden sie in der Regel gelöscht.
+
 ## Sprachen
 
 Englisch (Quelltexte) und Deutsch. In Cloudink wählt man keine Sprache: Die App folgt den
@@ -108,8 +140,8 @@ Stimmung, Aktivitäten, Ort und Wetter im Kopf) und einer `settings.json` mit Ak
 Vorlagen. Anhänge sind nicht dabei, sie liegen schon als Dateien in der Nextcloud. Ein PDF entsteht
 über den Druckdialog des Browsers.
 
-Der Import liest dieselbe ZIP-Datei (auch Markdown-Dateien ohne Kopf, wenn sie wie das Datum heißen),
-höchstens 20 MB. Er zeigt erst eine Vorschau und überschreibt oder löscht nie etwas: vorhandene Tage
+Der Import liest dieselbe ZIP-Datei (auch Markdown-Dateien ohne Kopf, wenn sie wie das Datum heißen;
+ihr Text bleibt, wie er ist), höchstens 20 MB. Er zeigt erst eine Vorschau und überschreibt oder löscht nie etwas: vorhandene Tage
 bleiben, wie sie sind, oder bekommen den importierten Text darunter.
 
 ## Prüfen
@@ -118,6 +150,7 @@ bleiben, wie sie sind, oder bekommen den importierten Text darunter.
 npm run lint
 npm test                # Vitest
 npm run test:php        # PHP-Prüfungen, ohne Nextcloud
+node tests/integration/run.mjs   # braucht Docker: baut eine eigene, leere Nextcloud auf Port 8082 auf
 ```
 
 ## Aufbau

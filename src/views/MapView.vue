@@ -82,6 +82,7 @@
 </template>
 
 <script>
+import { showInfo } from '@nextcloud/dialogs/toast'
 import { n, t } from '@nextcloud/l10n'
 import L from 'leaflet'
 import DayRow from '../components/DayRow.vue'
@@ -90,6 +91,7 @@ import { useSettingsStore } from '../stores/settings.js'
 import { cluster } from '../utils/clusters.js'
 import { journalPages } from '../utils/photos.js'
 import { canLocate, currentPosition } from '../utils/places.js'
+import { createMap } from '../utils/tiles.js'
 
 import 'leaflet/dist/leaflet.css'
 
@@ -125,6 +127,12 @@ export default {
 
 	computed: {
 		canLocate,
+
+		// Whether map pictures may be loaded right now
+		allowed() {
+			const settings = useSettingsStore()
+			return settings.map && !settings.mapStale
+		},
 
 		byDate() {
 			return new Map(this.places.map((place) => [place.date, place]))
@@ -169,6 +177,18 @@ export default {
 
 	watch: {
 		shown: 'loadDetails',
+
+		// Switched off elsewhere: no further pictures
+		allowed(on) {
+			if (!on) {
+				showInfo(useSettingsStore().map
+					? t('cloudink', 'The map service changed while this page was open. Reload the page to see the new one.')
+					: t('cloudink', 'The map was switched off on another device.'))
+				this.map?.remove()
+				this.map = null
+				this.$router.replace({ name: 'today' })
+			}
+		},
 	},
 
 	created() {
@@ -190,6 +210,20 @@ export default {
 	methods: {
 		async load() {
 			this.state = 'loading'
+			// Ask before any picture is loaded: another tab or device may have
+			// switched the map off
+			const checked = await useSettingsStore().refresh()
+			if (this.gone) {
+				return
+			}
+			if (!checked) {
+				this.state = 'error'
+				return
+			}
+			if (!this.allowed) {
+				this.$router.replace({ name: 'today' })
+				return
+			}
 			try {
 				this.places = (await fetchPlaces()).reverse()
 				this.state = 'done'
@@ -200,19 +234,14 @@ export default {
 			}
 			if (this.places.length && !this.gone) {
 				await this.$nextTick()
-				this.draw()
+				if (this.allowed && !this.gone) {
+					this.draw()
+				}
 			}
 		},
 
 		draw() {
-			this.map = L.map(this.$refs.map)
-			L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-				maxZoom: 19,
-				attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-				// OpenStreetMap refuses requests that do not say where they come
-				// from; only the server's address is sent, not the page
-				referrerPolicy: 'origin',
-			}).addTo(this.map)
+			this.map = createMap(this.$refs.map)
 			this.markers = L.layerGroup().addTo(this.map)
 			this.map.on('zoomend', this.drawMarkers)
 			this.map.on('moveend', this.look)

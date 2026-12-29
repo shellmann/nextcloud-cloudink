@@ -10,7 +10,7 @@ use OCP\DB\Types;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
-/** v0.7.1 — a row per user to lock, see OCA\Cloudink\Db\UserLock */
+/** v0.1.0 — a row per user to lock, see OCA\Cloudink\Db\UserLock */
 class Version000003Date20261222 extends SimpleMigrationStep {
 
 	public function changeSchema(IOutput $output, Closure $schemaClosure, array $options): ?ISchemaWrapper {

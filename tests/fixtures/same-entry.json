@@ -1,0 +1,500 @@
+[
+	{
+		"name": "no entry and one with every field empty",
+		"same": true,
+		"a": null,
+		"b": {
+			"content": "",
+			"mood": null,
+			"moodWord": "",
+			"activities": [],
+			"place": null,
+			"prompts": []
+		}
+	},
+	{
+		"name": "a text of blanks and line breaks only is none",
+		"same": true,
+		"a": {
+			"content": " \n\n\t "
+		},
+		"b": null
+	},
+	{
+		"name": "different texts",
+		"same": false,
+		"a": {
+			"content": "a"
+		},
+		"b": {
+			"content": "b"
+		}
+	},
+	{
+		"name": "a line break at the end is part of the text",
+		"same": false,
+		"a": {
+			"content": "a"
+		},
+		"b": {
+			"content": "a\n"
+		}
+	},
+	{
+		"name": "spaces at the start are part of the text",
+		"same": false,
+		"a": {
+			"content": "    code"
+		},
+		"b": {
+			"content": "code"
+		}
+	},
+	{
+		"name": "control characters are dropped from the text",
+		"same": true,
+		"a": {
+			"content": "a\u0001b\u000bc"
+		},
+		"b": {
+			"content": "abc"
+		}
+	},
+	{
+		"name": "a non-breaking space is a character of the text",
+		"same": false,
+		"a": {
+			"content": "\u00a0"
+		},
+		"b": null
+	},
+	{
+		"name": "different moods",
+		"same": false,
+		"a": {
+			"content": "a",
+			"mood": 3
+		},
+		"b": {
+			"content": "a",
+			"mood": 4
+		}
+	},
+	{
+		"name": "a mood and none",
+		"same": false,
+		"a": {
+			"mood": 3
+		},
+		"b": null
+	},
+	{
+		"name": "spaces around the word",
+		"same": true,
+		"a": {
+			"moodWord": " calm "
+		},
+		"b": {
+			"moodWord": "calm"
+		}
+	},
+	{
+		"name": "an empty word and none",
+		"same": true,
+		"a": {
+			"moodWord": ""
+		},
+		"b": {
+			"moodWord": null
+		}
+	},
+	{
+		"name": "a tab in the word is a space",
+		"same": true,
+		"a": {
+			"moodWord": "very\tcalm"
+		},
+		"b": {
+			"moodWord": "very calm"
+		}
+	},
+	{
+		"name": "a non-breaking space is a character of the word",
+		"same": false,
+		"a": {
+			"moodWord": "calm\u00a0"
+		},
+		"b": {
+			"moodWord": "calm"
+		}
+	},
+	{
+		"name": "the order of activities",
+		"same": true,
+		"a": {
+			"activities": [
+				"walk",
+				"read"
+			]
+		},
+		"b": {
+			"activities": [
+				"read",
+				"walk"
+			]
+		}
+	},
+	{
+		"name": "an activity named twice",
+		"same": true,
+		"a": {
+			"activities": [
+				"walk",
+				"walk"
+			]
+		},
+		"b": {
+			"activities": [
+				"walk"
+			]
+		}
+	},
+	{
+		"name": "different activities",
+		"same": false,
+		"a": {
+			"activities": [
+				"walk"
+			]
+		},
+		"b": {
+			"activities": [
+				"read"
+			]
+		}
+	},
+	{
+		"name": "no place and an empty one",
+		"same": true,
+		"a": {
+			"place": null
+		},
+		"b": {
+			"place": {}
+		}
+	},
+	{
+		"name": "a place with an empty name is none",
+		"same": true,
+		"a": {
+			"place": {
+				"name": ""
+			}
+		},
+		"b": null
+	},
+	{
+		"name": "spaces around the name of a place",
+		"same": true,
+		"a": {
+			"place": {
+				"name": " Smallby "
+			}
+		},
+		"b": {
+			"place": {
+				"name": "Smallby"
+			}
+		}
+	},
+	{
+		"name": "positions that differ below a metre",
+		"same": true,
+		"a": {
+			"place": {
+				"lat": 52.123451,
+				"lon": 13.5
+			}
+		},
+		"b": {
+			"place": {
+				"lat": 52.123449,
+				"lon": 13.5
+			}
+		}
+	},
+	{
+		"name": "different positions",
+		"same": false,
+		"a": {
+			"place": {
+				"name": "Smallby",
+				"lat": 52.12345,
+				"lon": 13.54321
+			}
+		},
+		"b": {
+			"place": {
+				"name": "Smallby",
+				"lat": 52.2,
+				"lon": 13.54321
+			}
+		}
+	},
+	{
+		"name": "a name without and with its position",
+		"same": false,
+		"a": {
+			"place": {
+				"name": "Smallby"
+			}
+		},
+		"b": {
+			"place": {
+				"name": "Smallby",
+				"lat": 52.12345,
+				"lon": 13.54321
+			}
+		}
+	},
+	{
+		"name": "whether the name was looked up",
+		"same": false,
+		"a": {
+			"place": {
+				"name": "Smallby",
+				"lat": 52.12345,
+				"lon": 13.54321
+			}
+		},
+		"b": {
+			"place": {
+				"name": "Smallby",
+				"lat": 52.12345,
+				"lon": 13.54321,
+				"auto": true
+			}
+		}
+	},
+	{
+		"name": "a name not looked up and one nothing is said about",
+		"same": false,
+		"a": {
+			"place": {
+				"name": "Smallby",
+				"lat": 52.12345,
+				"lon": 13.54321
+			}
+		},
+		"b": {
+			"place": {
+				"name": "Smallby",
+				"lat": 52.12345,
+				"lon": 13.54321,
+				"auto": false
+			}
+		}
+	},
+	{
+		"name": "a pin waiting for a yes",
+		"same": false,
+		"a": {
+			"place": {
+				"name": "Greatby",
+				"pin": {
+					"lat": 48.5,
+					"lon": 9.25
+				}
+			}
+		},
+		"b": {
+			"place": {
+				"name": "Greatby"
+			}
+		}
+	},
+	{
+		"name": "a pin beside a position is dropped",
+		"same": true,
+		"a": {
+			"place": {
+				"name": "Smallby",
+				"lat": 52.12345,
+				"lon": 13.54321,
+				"pin": {
+					"lat": 48.5,
+					"lon": 9.25
+				}
+			}
+		},
+		"b": {
+			"place": {
+				"name": "Smallby",
+				"lat": 52.12345,
+				"lon": 13.54321
+			}
+		}
+	},
+	{
+		"name": "a pin without a name is dropped",
+		"same": true,
+		"a": {
+			"place": {
+				"pin": {
+					"lat": 48.5,
+					"lon": 9.25
+				}
+			}
+		},
+		"b": null
+	},
+	{
+		"name": "the order of questions",
+		"same": true,
+		"a": {
+			"content": "a",
+			"prompts": [
+				"One?",
+				"Two?"
+			]
+		},
+		"b": {
+			"content": "a",
+			"prompts": [
+				"Two?",
+				"One?"
+			]
+		}
+	},
+	{
+		"name": "a question noted or not",
+		"same": false,
+		"a": {
+			"content": "a",
+			"prompts": [
+				"One?"
+			]
+		},
+		"b": {
+			"content": "a"
+		}
+	},
+	{
+		"name": "questions without a text are none",
+		"same": true,
+		"a": {
+			"prompts": [
+				"One?"
+			]
+		},
+		"b": null
+	},
+	{
+		"name": "a blank question is none",
+		"same": true,
+		"a": {
+			"content": "a",
+			"prompts": [
+				"  "
+			]
+		},
+		"b": {
+			"content": "a"
+		}
+	},
+	{
+		"name": "the weather is not entered and does not count",
+		"same": true,
+		"a": {
+			"content": "a",
+			"weather": {
+				"code": 1,
+				"min": 1,
+				"max": 2
+			}
+		},
+		"b": {
+			"content": "a"
+		}
+	},
+	{
+		"name": "a position on a boundary, -52.123455 -13.543215",
+		"same": true,
+		"a": {
+			"place": {
+				"lat": -52.123455,
+				"lon": -13.543215
+			}
+		},
+		"b": {
+			"place": {
+				"lat": -52.12346,
+				"lon": -13.54322
+			}
+		}
+	},
+	{
+		"name": "a position on a boundary, 52.123455 13.543215",
+		"same": true,
+		"a": {
+			"place": {
+				"lat": 52.123455,
+				"lon": 13.543215
+			}
+		},
+		"b": {
+			"place": {
+				"lat": 52.12346,
+				"lon": 13.54322
+			}
+		}
+	},
+	{
+		"name": "a position on a boundary, -33.865005 151.209995",
+		"same": true,
+		"a": {
+			"place": {
+				"lat": -33.865005,
+				"lon": 151.209995
+			}
+		},
+		"b": {
+			"place": {
+				"lat": -33.865,
+				"lon": 151.21
+			}
+		}
+	},
+	{
+		"name": "a position on a boundary, -5e-06 -1.5e-05",
+		"same": true,
+		"a": {
+			"place": {
+				"lat": -5e-06,
+				"lon": -1.5e-05
+			}
+		},
+		"b": {
+			"place": {
+				"lat": -1e-05,
+				"lon": -2e-05
+			}
+		}
+	},
+	{
+		"name": "a position on a boundary, -1e-06 1e-06",
+		"same": true,
+		"a": {
+			"place": {
+				"lat": -1e-06,
+				"lon": 1e-06
+			}
+		},
+		"b": {
+			"place": {
+				"lat": 0.0,
+				"lon": 0.0
+			}
+		}
+	}
+]

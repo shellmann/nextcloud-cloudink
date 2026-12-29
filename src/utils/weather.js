@@ -14,6 +14,32 @@ const KINDS = [
 	{ upTo: 99, symbol: '⛈️', label: () => t('cloudink', 'Thunderstorm') },
 ]
 
+/** @param {?{lat?: number, lon?: number}} place of a day */
+function positionOf(place) {
+	return place?.lat === undefined ? null : `${place.lat},${place.lon}`
+}
+
+/**
+ * Weather belongs to the position it was looked up for, not to the day.
+ *
+ * @param {?object} place the weather is for
+ * @param {?object} weather there
+ * @return {?{at: string, weather: object}}
+ */
+export function weatherThere(place, weather) {
+	const at = positionOf(place)
+	return weather && at !== null ? { at, weather } : null
+}
+
+/**
+ * @param {?{at: string, weather: object}} known weather
+ * @param {?object} place shown now
+ * @return {?object} the weather, only if it is the one of this place
+ */
+export function weatherFor(known, place) {
+	return known && known.at === positionOf(place) ? known.weather : null
+}
+
 /**
  * @param {{code: number, max: number, min: number}} weather of a day
  * @return {{symbol: string, text: string}}

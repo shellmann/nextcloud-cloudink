@@ -31,7 +31,11 @@
 			<li v-for="item in pending" :key="item.id">
 				<span>{{ pendingText(item) }}</span>
 				<template v-if="!item.sending">
-					<button type="button" class="lb-pill" @click="retry(item)">
+					<button
+						v-if="!item.discarded"
+						type="button"
+						class="lb-pill"
+						@click="retry(item)">
 						{{ t('cloudink', 'Upload now') }}
 					</button>
 					<button type="button" class="lb-pill" @click="discard(item)">
@@ -94,6 +98,7 @@ import ImagePlusOutline from 'vue-material-design-icons/ImagePlusOutline.vue'
 import MicrophoneOutline from 'vue-material-design-icons/MicrophoneOutline.vue'
 import StopCircleOutline from 'vue-material-design-icons/StopCircleOutline.vue'
 import { addAttachment, fetchAttachments, removeAttachment } from '../api.js'
+import { useLockStore } from '../stores/lock.js'
 import { useRecordingsStore } from '../stores/recordings.js'
 import { formatDate } from '../utils/dates.js'
 
@@ -123,6 +128,10 @@ export default {
 	},
 
 	computed: {
+		lock() {
+			return useLockStore()
+		},
+
 		recordings() {
 			return useRecordingsStore()
 		},
@@ -152,6 +161,13 @@ export default {
 	},
 
 	watch: {
+		// A locked page must not go on listening: what was said is kept
+		'lock.locked': function(locked) {
+			if (locked) {
+				this.stop(true)
+			}
+		},
+
 		// Also when it was sent from the background
 		'recordings.uploaded': function(uploaded) {
 			if (uploaded?.date === this.date) {
@@ -170,6 +186,11 @@ export default {
 				this.load()
 			},
 		},
+	},
+
+	created() {
+		// Counts the recordings asked for; one that was given up does not start
+		this.asked = 0
 	},
 
 	mounted() {
@@ -239,6 +260,7 @@ export default {
 
 		async record() {
 			const date = this.date
+			const asked = ++this.asked
 			let stream
 			try {
 				stream = await navigator.mediaDevices.getUserMedia({ audio: true })
@@ -247,7 +269,9 @@ export default {
 				this.status = t('cloudink', 'The microphone is not available. Check the permission in your browser.')
 				return
 			}
-			if (this.gone || date !== this.date) {
+			// The browser may ask for permission for a long time: meanwhile the
+			// page may be locked, on another day or gone, and must not listen
+			if (asked !== this.asked || this.gone || date !== this.date || this.lock.locked) {
 				stream.getTracks().forEach((track) => track.stop())
 				return
 			}
@@ -284,12 +308,15 @@ export default {
 			recorder.start(1000)
 			this.recorder = recorder
 			this.recording = true
+			this.recordings.live = true
 			this.seconds = 0
 			this.status = t('cloudink', 'Recording')
 			this.timer = setInterval(() => this.seconds++, 1000)
 		},
 
 		stop(keep) {
+			// Also gives up one that still waits for the permission
+			this.asked++
 			const recorder = this.recorder
 			if (recorder) {
 				this.finish(keep)
@@ -303,6 +330,7 @@ export default {
 			this.recorder = null
 			clearInterval(this.timer)
 			this.recording = false
+			this.recordings.live = false
 			this.status = ''
 			recorder.keep = keep
 			if (keep) {
@@ -329,6 +357,9 @@ export default {
 		},
 
 		pendingText(item) {
+			if (item.discarded) {
+				return t('cloudink', '{name} is discarded, but the browser could not delete it yet.', { name: item.name }, { escape: false })
+			}
 			return item.sending
 				? t('cloudink', '{name} is being uploaded', { name: item.name }, { escape: false })
 				: t('cloudink', '{name} is not uploaded yet', { name: item.name }, { escape: false })
@@ -336,18 +367,27 @@ export default {
 
 		async retry(item) {
 			this.status = ''
-			if (await this.recordings.send(item.id) === 'failed') {
+			if (await this.recordings.send(item.id, true) === 'failed') {
 				this.status = this.keptMessage(item.date)
 			}
 		},
 
-		discard(item) {
+		async discard(item) {
 			if (this.confirming !== item.id) {
 				this.confirming = item.id
 				return
 			}
 			this.confirming = null
-			this.recordings.discard(item.id)
+			this.status = ''
+			const result = await this.recordings.discard(item.id)
+			const name = { name: item.name }
+			if (result === 'busy') {
+				showError(t('cloudink', '{name} is being uploaded in another tab.', name, { escape: false }))
+			} else if (result === 'unnoted') {
+				showError(t('cloudink', '{name} could not be discarded and may be uploaded later.', name, { escape: false }))
+			} else if (result === 'kept') {
+				this.status = t('cloudink', '{name} is discarded, but the browser could not delete it yet.', name, { escape: false })
+			}
 		},
 
 		// A recording in progress, or one the browser could not keep

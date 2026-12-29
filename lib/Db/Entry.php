@@ -66,7 +66,7 @@ class Entry extends Entity implements JsonSerializable {
 	 * weather is fetched, not entered, and stays out.
 	 *
 	 * @param string[] $activities
-	 * @param array{lat?: float, lon?: float, name?: string, auto?: bool} $place
+	 * @param array{lat?: float, lon?: float, name?: string, pin?: array{lat: float, lon: float}, auto?: bool} $place
 	 * @param string[] $prompts
 	 */
 	public static function versionOf(?string $content, ?int $mood, ?string $moodWord, array $activities = [], array $place = [], array $prompts = []): string {
@@ -79,6 +79,10 @@ class Entry extends Entity implements JsonSerializable {
 			// Whether the name was looked up decides if it may be replaced
 			if (isset($place['auto'])) {
 				$parts[] = $place['auto'];
+			}
+			// A pin that waits for a yes is a decision of its own
+			if (isset($place['pin'])) {
+				$parts[] = ['pin' => [$place['pin']['lat'], $place['pin']['lon']]];
 			}
 		}
 		// Whether a line was put there by the app decides if it counts, so a
@@ -114,6 +118,21 @@ class Entry extends Entity implements JsonSerializable {
 		return self::decode($this->weather);
 	}
 
+	/**
+	 * The weather as far as it belongs to the day: what was fetched for a pin
+	 * that waits for a yes is kept, but not shown or counted.
+	 *
+	 * @return array{code?: int, max?: float, min?: float}
+	 */
+	public function shownWeather(): array {
+		return self::pinAside($this->placeData()) ? [] : $this->weatherData();
+	}
+
+	/** Whether the place has another name and its pin waits for a yes */
+	public static function pinAside(array $place): bool {
+		return isset($place['pin']) && !isset($place['lat']);
+	}
+
 	private static function decode(?string $json): array {
 		$value = $json === null ? null : json_decode($json, true);
 		return is_array($value) ? $value : [];
@@ -128,7 +147,7 @@ class Entry extends Entity implements JsonSerializable {
 			'activities' => $this->activityList(),
 			'place' => $this->placeData() ?: null,
 			'prompts' => $this->promptList(),
-			'weather' => $this->weatherData() ?: null,
+			'weather' => $this->shownWeather() ?: null,
 			'version' => $this->version(),
 			'createdAt' => $this->createdAt,
 			'updatedAt' => $this->updatedAt,

@@ -1,3 +1,5 @@
+import { t } from '@nextcloud/l10n'
+
 /** The middle of Germany, seen from far away */
 const NOWHERE = { center: [51, 10], zoom: 5 }
 
@@ -7,6 +9,25 @@ const NOWHERE = { center: [51, 10], zoom: 5 }
  */
 export function newestPlace(places) {
 	return places.reduce((best, place) => (!best || place.date > best.date ? place : best), null)
+}
+
+/**
+ * A place as a note in the text: two places may share a name, so the position
+ * goes along, in full.
+ *
+ * @param {{name?: string, lat?: number, lon?: number, pin?: {lat: number, lon: number}}} place of a day
+ * @return {string}
+ */
+export function describePlace(place) {
+	const at = (spot) => `${spot.lat}, ${spot.lon}`
+	let position = ''
+	if (place.lat !== undefined) {
+		position = at(place)
+	} else if (place.pin) {
+		position = t('cloudink', 'pin not confirmed yet: {position}', { position: at(place.pin) }, { escape: false })
+	}
+	const name = (place.name ?? '').trim()
+	return name && position ? `${name} (${position})` : name || position
 }
 
 /**
@@ -73,15 +94,25 @@ export function canLocate() {
 }
 
 /**
+ * A coordinate to about a metre, as the server stores it: the same arithmetic
+ * as EntryService::degrees, so that both agree also on a boundary.
+ *
+ * @param {number} value in degrees
+ * @return {number}
+ */
+export function roundDegrees(value) {
+	return (value < 0 ? -1 : 1) * Math.floor(Math.abs(value) * 1e5 + 0.5) / 1e5
+}
+
+/**
  * Asks the browser, which asks the person.
  *
  * @return {Promise<{lat: number, lon: number}>} rounded as the server stores it: about a metre
  */
 export function currentPosition() {
-	const round = (v) => Math.round(v * 1e5) / 1e5
 	return new Promise((resolve, reject) => {
 		navigator.geolocation.getCurrentPosition(
-			({ coords }) => resolve({ lat: round(coords.latitude), lon: round(coords.longitude) }),
+			({ coords }) => resolve({ lat: roundDegrees(coords.latitude), lon: roundDegrees(coords.longitude) }),
 			reject,
 			{ timeout: 10000 },
 		)

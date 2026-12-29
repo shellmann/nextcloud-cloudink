@@ -83,6 +83,17 @@ jobs:
           coverage: none
       - run: php tests/php/run.php
 
+  test-integration:
+    name: Integration Tests (Nextcloud and MariaDB)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: node tests/integration/run.mjs
+
   build:
     name: Build
     runs-on: ubuntu-latest

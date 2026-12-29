@@ -8,6 +8,18 @@
 
 		<section class="settings__card">
 			<h3 class="settings__subtitle">
+				{{ t('cloudink', 'Privacy') }}
+			</h3>
+			<p class="settings__hint">
+				{{ t('cloudink', 'Who can read your journal, what stays in this browser, which services are asked, and a PIN lock.') }}
+			</p>
+			<router-link class="lb-pill settings__privacy" :to="{ name: 'privacy' }">
+				{{ t('cloudink', 'Open privacy') }}
+			</router-link>
+		</section>
+
+		<section class="settings__card">
+			<h3 class="settings__subtitle">
 				{{ t('cloudink', 'Daily reminder') }}
 			</h3>
 			<NcCheckboxRadioSwitch
@@ -135,13 +147,22 @@
 			<NcCheckboxRadioSwitch
 				type="switch"
 				:modelValue="store.map"
-				:disabled="!store.places"
+				:disabled="!store.places || !store.mapAvailable || (store.mapStale && !store.map)"
 				@update:modelValue="setMap">
 				{{ t('cloudink', 'Show a map') }}
 			</NcCheckboxRadioSwitch>
-			<p class="settings__hint">
-				{{ t('cloudink', 'The map pictures come from openstreetmap.org. It learns your device\'s address, the address of this Nextcloud and which part of the map you look at.') }}
-				{{ t('cloudink', 'Your Nextcloud also asks there for the name of a chosen place, and of the place under the pin when you move the map by keyboard or go to your location. The position is rounded to about a hundred meters.') }}
+			<p v-if="!store.mapAvailable" class="settings__hint">
+				{{ t('cloudink', 'The administrator\'s address for the map or the place search is not valid, so there is no map.') }}
+			</p>
+			<p v-else-if="store.mapStale" class="settings__hint">
+				{{ t('cloudink', 'The map service changed while this page was open. Reload the page to see the new one.') }}
+			</p>
+			<p v-else-if="store.mapChanged && !store.map" class="settings__hint">
+				{{ t('cloudink', 'The map or the place search now comes from another service. Switch the map on again if you agree.') }}
+			</p>
+			<p v-if="store.mapAvailable && !store.mapStale" class="settings__hint">
+				{{ t('cloudink', 'The map pictures come from {service}. It learns your device\'s address, the address of this Nextcloud and which part of the map you look at.', { service: services.tileService }, { escape: false }) }}
+				{{ t('cloudink', 'Your Nextcloud also asks {service} for the name of a chosen place, and of the place under the pin when you move the map by keyboard or go to your location. The position is rounded to about a hundred meters.', { service: services.searchService }, { escape: false }) }}
 				{{ t('cloudink', 'When you type the name of a place, your Nextcloud asks there where it is, so that the map and the weather fit.') }}
 				<ExternalLink :href="links.openStreetMap">
 					{{ t('cloudink', 'About OpenStreetMap') }}
@@ -309,6 +330,7 @@ import { exportZipUrl, fetchAllEntries } from '../api.js'
 import { useSettingsStore } from '../stores/settings.js'
 import { formatDate } from '../utils/dates.js'
 import { LINKS } from '../utils/links.js'
+import { services } from '../utils/services.js'
 
 export default {
 	name: 'SettingsView',
@@ -327,6 +349,8 @@ export default {
 	},
 
 	computed: {
+		services,
+
 		store() {
 			return useSettingsStore()
 		},

@@ -11,15 +11,13 @@ use Psr\Log\LoggerInterface;
 
 /**
  * The name of the village or city district at a position, and the villages and
- * towns a typed name may mean, both from OpenStreetMap (Nominatim). Asked
+ * towns a typed name may mean, both from OpenStreetMap (Nominatim), or the service the administrator named. Asked
  * by the server, only for who switched the map on. Positions are rounded to
  * about a hundred metres (coarser ones often land in the next district), and
  * nothing about the user is sent. Answers are kept, as the usage policy of the
  * service asks.
  */
 class PlaceNameService {
-	private const URL = 'https://nominatim.openstreetmap.org/reverse';
-	private const SEARCH_URL = 'https://nominatim.openstreetmap.org/search';
 	private const KEPT_SECONDS = 30 * 24 * 3600;
 	/**
 	 * The finest level: only there the answer tells which town or village the
@@ -39,6 +37,7 @@ class PlaceNameService {
 		private IClientService $clientService,
 		ICacheFactory $cacheFactory,
 		private LoggerInterface $logger,
+		private ServiceAddresses $addresses,
 	) {
 		$this->cache = $cacheFactory->createDistributed('cloudink-placename');
 	}
@@ -47,12 +46,17 @@ class PlaceNameService {
 	public function of(float $lat, float $lon, string $language): ?string {
 		$lat = number_format($lat, 3, '.', '');
 		$lon = number_format($lon, 3, '.', '');
-		$key = self::ZOOM . ":$lat,$lon,$language";
+		$base = $this->addresses->search();
+		if ($base === null) {
+			return null;
+		}
+		$url = $base . '/reverse';
+		$key = hash('sha256', $url) . ':' . self::ZOOM . ":$lat,$lon,$language";
 		$kept = $this->cache->get($key);
 		if (is_string($kept)) {
 			return $kept === '' ? null : $kept;
 		}
-		$body = $this->ask(self::URL, [
+		$body = $this->ask($url, [
 			'lat' => $lat,
 			'lon' => $lon,
 			'zoom' => self::ZOOM,
@@ -72,9 +76,9 @@ class PlaceNameService {
 	 * Only the name is sent: preferring a region would leave out namesakes abroad.
 	 *
 	 * @param ?array{0: float, 1: float} $near position to list close places first
-	 * @return list<array{lat: float, lon: float, name: string, detail: string}> empty when there is none or it cannot be asked
+	 * @return ?list<array{lat: float, lon: float, name: string, detail: string}> null when the service cannot be asked
 	 */
-	public function search(string $name, ?array $near, string $language): array {
+	public function search(string $name, ?array $near, string $language): ?array {
 		$query = [
 			'q' => $name,
 			'featureType' => 'settlement',
@@ -83,16 +87,27 @@ class PlaceNameService {
 			'addressdetails' => 1,
 			'accept-language' => $language,
 		];
-		$key = 'search:' . hash('sha256', json_encode($query));
+		$base = $this->addresses->search();
+		if ($base === null) {
+			return null;
+		}
+		$url = $base . '/search';
+		$key = 'search:' . hash('sha256', $url . json_encode($query));
 		$body = $this->cache->get($key);
 		if (!is_string($body)) {
-			$body = $this->ask(self::SEARCH_URL, $query);
-			if ($body === null) {
-				return [];
+			$body = $this->ask($url, $query);
+			if ($body === null || !self::isResultList($body)) {
+				return null;
 			}
 			$this->cache->set($key, $body, self::KEPT_SECONDS);
 		}
 		return self::matches($body, $near);
+	}
+
+	/** A list of hits, also an empty one; an error page or message is none */
+	public static function isResultList(string $body): bool {
+		$results = json_decode($body, true);
+		return is_array($results) && array_is_list($results);
 	}
 
 	/** @return ?string the body of the answer, null when there is none */
@@ -101,12 +116,19 @@ class PlaceNameService {
 			$response = $this->clientService->newClient()->get($url, [
 				'query' => ['format' => 'jsonv2'] + $query,
 				// The service wants to know which program asks
-				'headers' => ['User-Agent' => 'Cloudink (Nextcloud app)'],
+				'headers' => ['User-Agent' => 'Cloudink (Nextcloud app; https://github.com/shellmann/nextcloud-cloudink)'],
 				'timeout' => 6,
+				// A redirect could lead away from https, with the position in its address
+				'allow_redirects' => false,
 			]);
+			if ($response->getStatusCode() !== 200) {
+				$this->logger->info('Cloudink: the place service did not answer', ['status' => $response->getStatusCode()]);
+				return null;
+			}
 			return (string)$response->getBody();
 		} catch (\Exception $e) {
-			$this->logger->info('Cloudink: the place service did not answer', ['exception' => $e]);
+			// Not the exception itself: its message holds the address with the position or the name
+			$this->logger->info('Cloudink: the place service did not answer', ['error' => $e::class, 'status' => $e->getCode()]);
 			return null;
 		}
 	}

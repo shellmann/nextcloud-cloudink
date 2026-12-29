@@ -5,6 +5,7 @@
 
 declare(strict_types=1);
 
+require __DIR__ . '/stubs.php';
 require __DIR__ . '/../../lib/Service/InvalidInputException.php';
 require __DIR__ . '/../../lib/Service/EntryService.php';
 require __DIR__ . '/../../lib/Text/Markdown.php';
@@ -20,9 +21,16 @@ require __DIR__ . '/../../lib/Service/SettingsService.php';
 require __DIR__ . '/../../lib/Service/WeatherService.php';
 require __DIR__ . '/../../lib/Service/JournalService.php';
 require __DIR__ . '/../../lib/Service/PlaceNameService.php';
-// Only the static version function of Entry is checked here
-require __DIR__ . '/stubs.php';
+require __DIR__ . '/../../lib/Service/ServiceAddresses.php';
+require __DIR__ . '/../../lib/Service/Claim.php';
+require __DIR__ . '/../../lib/Service/ClaimState.php';
+require __DIR__ . '/../../lib/Service/ReceivedRecordings.php';
 require __DIR__ . '/../../lib/Db/Entry.php';
+require __DIR__ . '/../../lib/Db/UserLock.php';
+require __DIR__ . '/../../lib/Service/WrongPinException.php';
+require __DIR__ . '/../../lib/Service/LockService.php';
+require __DIR__ . '/../../lib/Service/ProtectionService.php';
+require __DIR__ . '/fakes.php';
 
 use OCA\Cloudink\Db\Entry;
 use OCA\Cloudink\Export\MarkdownFile;
@@ -30,11 +38,17 @@ use OCA\Cloudink\Photos\PhotoDay;
 use OCA\Cloudink\Reminder\Anniversary;
 use OCA\Cloudink\Reminder\Schedule;
 use OCA\Cloudink\Service\AttachmentService;
+use OCA\Cloudink\Service\ClaimState;
 use OCA\Cloudink\Service\EntryService;
 use OCA\Cloudink\Service\ImportService;
 use OCA\Cloudink\Service\InvalidInputException;
 use OCA\Cloudink\Service\JournalService;
+use OCA\Cloudink\Service\LockService;
+use OCA\Cloudink\Service\ProtectionService;
+use OCA\Cloudink\Service\WrongPinException;
 use OCA\Cloudink\Service\PlaceNameService;
+use OCA\Cloudink\Service\ReceivedRecordings;
+use OCA\Cloudink\Service\ServiceAddresses;
 use OCA\Cloudink\Service\Lists;
 use OCA\Cloudink\Service\SettingsService;
 use OCA\Cloudink\Service\WeatherService;
@@ -87,7 +101,23 @@ check('at most three places are offered', count($near) === 3);
 check('a place close by comes first, with its town and region', $near[0] === ['lat' => 50.12, 'lon' => 10.02, 'name' => 'Newton, Greatby', 'detail' => 'State, Land']);
 check('one place known twice is offered once', $near[1]['lat'] === 56.5 && $near[1]['detail'] === 'Far County, Farland');
 check('without a position the order of the service stays', PlaceNameService::matches($hits, null)[0]['lat'] === 56.5);
+check('an error is not an empty result', PlaceNameService::isResultList('[]') && !PlaceNameService::isResultList('{"error":"x"}') && !PlaceNameService::isResultList('<html>') && !PlaceNameService::isResultList(''));
 check('an answer without results offers nothing', PlaceNameService::matches('{"error":"x"}', null) === [] && PlaceNameService::matches('[]', [50.0, 10.0]) === []);
+check('a search service is named by its address, without the last slash', ServiceAddresses::cleanSearch(' https://geo.example.org:8443/nominatim/ ') === 'https://geo.example.org:8443/nominatim');
+check('a search address with a question or without https is refused', ServiceAddresses::cleanSearch('https://geo.example.org/?key=1') === null && ServiceAddresses::cleanSearch('http://geo.example.org') === null && ServiceAddresses::cleanSearch('file:///etc/passwd') === null && ServiceAddresses::cleanSearch('') === null);
+check('a map address needs https and the place of the picture', ServiceAddresses::cleanTiles('https://maps.example.org/{z}/{x}/{y}.png?key=a1') !== null && ServiceAddresses::cleanTiles('http://maps.example.org/{z}/{x}/{y}.png') === null && ServiceAddresses::cleanTiles('https://maps.example.org/{z}/{x}.png') === null);
+check('a map address with anything else to fill in is refused', ServiceAddresses::cleanTiles('https://{s}.example.org/{z}/{x}/{y}.png') === null && ServiceAddresses::cleanTiles('https://maps.example.org/{z}/{x}/{y}{r}.png') === null);
+$osm = ServiceAddresses::identify('https://tile.openstreetmap.org/{z}/{x}/{y}.png', 'https://nominatim.openstreetmap.org');
+$own = ServiceAddresses::identify('https://maps.example.org/{z}/{x}/{y}.png', 'https://geo.example.org/a');
+check('two services on one host are told apart', $own !== ServiceAddresses::identify('https://maps.example.org/{z}/{x}/{y}.png', 'https://geo.example.org/b'));
+check('an agreement from before the services could be chosen means OpenStreetMap', ServiceAddresses::agreed('', $osm) && !ServiceAddresses::agreed('', $own));
+check('an agreement holds only for the services it was given for', ServiceAddresses::agreed($own, $own) && !ServiceAddresses::agreed($osm, $own) && !ServiceAddresses::agreed($own, ''));
+$on = ['map' => true];
+check('the map is off for other services until agreed to again', SettingsService::withConsent($on, $osm, $own) === ['map' => false, 'mapAvailable' => true, 'mapServices' => $own, 'mapChanged' => true]);
+check('the map is on for the services agreed to', SettingsService::withConsent($on, $own, $own) === ['map' => true, 'mapAvailable' => true, 'mapServices' => $own, 'mapChanged' => false]);
+check('without valid addresses there is no map and nothing to agree to', SettingsService::withConsent($on, $osm, '') === ['map' => false, 'mapAvailable' => false, 'mapServices' => '', 'mapChanged' => false]);
+check('the browser is allowed only the host of the map', ServiceAddresses::origin('https://maps.example.org:8443/a/{z}/{x}/{y}.png') === 'https://maps.example.org:8443');
+check('OpenStreetMap is called by its name, others by their host', ServiceAddresses::name('https://tile.openstreetmap.org/{z}') === 'openstreetmap.org' && ServiceAddresses::name('https://maps.example.org/{z}') === 'maps.example.org' && ServiceAddresses::name('https://notopenstreetmap.org/') === 'notopenstreetmap.org');
 check('where a name came from is kept', EntryService::cleanPlace(['lat' => 1, 'lon' => 2, 'name' => 'x', 'auto' => true])['auto'] === true);
 check('an empty place keeps no flag', EntryService::cleanPlace(['name' => '', 'auto' => false]) === []);
 check('valid date passes', EntryService::validDate('2028-02-29') === '2028-02-29');
@@ -126,7 +156,9 @@ check('without EXIF the timestamp decides', PhotoDay::of(null, gmmktime(12, 0, 0
 check('earlier years of a day', PhotoDay::earlierYears('2026-12-21', 2) === ['2025-12-21', '2024-12-21']);
 check('29 February only in leap years', PhotoDay::earlierYears('2028-02-29', 8) === ['2024-02-29', '2020-02-29']);
 check('markdown export path', MarkdownFile::path('2026-12-21') === '2026/2026-12-21.md');
-check('markdown export has mood and text', MarkdownFile::content('2026-12-21', 5, 'calm "so"', "Text\n\n") === "---\ndate: 2026-12-21\nmood: 5\nmood_word: \"calm \\\"so\\\"\"\n---\n\nText\n");
+check('markdown export has mood and text', MarkdownFile::content('2026-12-21', 5, 'calm "so"', "Text") === "---\ndate: 2026-12-21\nmood: 5\nmood_word: \"calm \\\"so\\\"\"\n---\n\nText\n");
+$exact = static fn (string $text) => MarkdownFile::parse('2026-12-21.md', MarkdownFile::content('2026-12-21', null, null, $text))['content'] === $text;
+check('a text comes back from the export exactly', $exact("```\ncode\n\n\n") && $exact("line  \n") && $exact("\n\nstarts late") && $exact('plain'));
 check('markdown export without mood and text', MarkdownFile::content('2026-12-21', null, null, null) === "---\ndate: 2026-12-21\n---\n");
 
 $v = Entry::versionOf('Text', 4, 'calm');
@@ -137,9 +169,147 @@ check('a change from an older version is refused', EntryService::isStale('old', 
 check('a current or repeated change is accepted', !EntryService::isStale('a', 'a', 'b') && !EntryService::isStale('old', 'mine', 'mine') && !EntryService::isStale(null, 'new', 'mine'));
 
 check('the version follows which lines the app put there', Entry::versionOf('**A?**', 4, null, [], [], ['A?']) !== Entry::versionOf('**A?**', 4, null) && Entry::versionOf('x', 4, null, [], [], ['A?', 'B?']) === Entry::versionOf('x', 4, null, [], [], ['B?', 'A?']) && Entry::versionOf(null, 4, null, [], [], ['A?']) === Entry::versionOf(null, 4, null));
+$aside = ['name' => 'Far', 'auto' => false, 'pin' => ['lat' => 52, 'lon' => 13]];
+check('the version follows a pin set aside', Entry::versionOf('Text', 4, 'calm', [], $aside) !== Entry::versionOf('Text', 4, 'calm', [], ['pin' => ['lat' => 52.1, 'lon' => 13]] + $aside) && Entry::versionOf('Text', 4, 'calm', [], $aside) !== Entry::versionOf('Text', 4, 'calm', [], ['name' => 'Far', 'auto' => false]));
+check('a pin set aside keeps its position for the weather', EntryService::samePosition(['lat' => 52, 'lon' => 13], $aside) && EntryService::samePosition($aside, ['name' => 'Far', 'lat' => 52.0, 'lon' => 13.0]) && !EntryService::samePosition($aside, ['name' => 'Far']) && !EntryService::samePosition($aside, ['lat' => 48.0, 'lon' => 13.0]));
+check('the weather of a pin set aside is not shown', Entry::pinAside($aside) && !Entry::pinAside(['lat' => 52, 'lon' => 13]) && !Entry::pinAside([]));
 check('extras change the version only when present', Entry::versionOf('Text', 4, 'calm', [], []) === $v && Entry::versionOf('Text', 4, 'calm', ['sport']) !== $v && Entry::versionOf('Text', 4, 'calm', [], ['name' => 'Home']) !== $v);
 check('activities are unique and checked', EntryService::cleanActivities(['sport', 'sport', 'a-1']) === ['sport', 'a-1'] && throws(fn () => EntryService::cleanActivities(['Sport!'])) && throws(fn () => EntryService::cleanActivities([1])));
 check('coordinates are rounded, names trimmed', EntryService::cleanPlace(['lat' => '52.1234567', 'lon' => 13.4, 'name' => " Berlin\n"]) === ['lat' => 52.12346, 'lon' => 13.4, 'name' => 'Berlin']);
+check('a pin waiting for an answer is kept aside from the position', EntryService::cleanPlace(['name' => 'x', 'pin' => ['lat' => '1.000001', 'lon' => 2]]) === ['name' => 'x', 'pin' => ['lat' => 1.0, 'lon' => 2.0]]);
+check('a pin needs a name and no position', !isset(EntryService::cleanPlace(['name' => 'x', 'lat' => 1, 'lon' => 2, 'pin' => ['lat' => 3, 'lon' => 4]])['pin']) && EntryService::cleanPlace(['pin' => ['lat' => 3, 'lon' => 4]]) === []);
+check('a broken pin fails', throws(fn () => EntryService::cleanPlace(['name' => 'x', 'pin' => ['lat' => 91, 'lon' => 0]])) && throws(fn () => EntryService::cleanPlace(['name' => 'x', 'pin' => 'here'])));
+check('a recording id is time and chance', ReceivedRecordings::isId('1766300000000-a1b2c3') && !ReceivedRecordings::isId('../x') && !ReceivedRecordings::isId(null));
+
+// Who may store a recording: claim, take over, release
+$clock = new FakeClock();
+$claims = new ReceivedRecordings(new FakeTable(), $clock);
+$claim = fn (string $uid, string $id) => $claims->claim($uid, $id, "hash of $id");
+$first = $claim('anna', 'r1');
+check('a recording is claimed once', $first->state === ClaimState::Claimed && $claim('anna', 'r1')->state === ClaimState::Busy && $claim('ben', 'r1')->state === ClaimState::Claimed);
+$clock->now += 601;
+$second = $claim('anna', 'r1');
+check('an abandoned claim is taken over', $second->state === ClaimState::Claimed && $second->claimedAt !== $first->claimedAt);
+$claims->release('anna', 'r1', $first->claimedAt);
+check('the first request cannot release what another took over', $claim('anna', 'r1')->state === ClaimState::Busy);
+$claims->done('anna', 'r1');
+$claims->release('anna', 'r1', $first->claimedAt);
+$claims->release('anna', 'r1', $second->claimedAt);
+check('a stored recording stays stored', $claim('anna', 'r1')->state === ClaimState::Stored);
+$own = $claim('anna', 'r2');
+$claims->release('anna', 'r2', $own->claimedAt);
+check('a failed upload can be tried again', $claim('anna', 'r2')->state === ClaimState::Claimed);
+// The first request stalls, the second takes over and fails, the first succeeds
+$claim('anna', 'r3');
+$clock->now += 601;
+$second = $claim('anna', 'r3');
+$claims->release('anna', 'r3', $second->claimedAt);
+$claims->done('anna', 'r3');
+check('a late success is remembered also after the one that took over failed', $claim('anna', 'r3')->state === ClaimState::Stored);
+$clock->now += 1000000;
+check('a received recording is never forgotten', $claim('anna', 'r1')->state === ClaimState::Stored);
+$claims->deleteUserData('anna');
+check('a deleted user leaves no recordings, others keep theirs', $claim('anna', 'r1')->state === ClaimState::Claimed && $claim('ben', 'r1')->state !== ClaimState::Stored);
+
+// What an upload that was never noted as done leaves behind
+$table = new FakeTable();
+$claims = new ReceivedRecordings($table, $clock);
+$claims->claim('anna', 'r1', 'hash a');
+$claims->claim('anna', 'r2', 'hash a');
+$claims->claim('ben', 'r1', 'hash b');
+check('an upload that made no file is not open for a deletion', $claims->open() === []);
+$claims->storing('anna', 'r1', 7);
+$claims->storing('ben', 'r1', 8);
+check('the others name their file and what belongs in it', $claims->open() === [
+	['user' => 'anna', 'recording' => 'r1', 'file' => 7, 'hash' => 'hash a'],
+	['user' => 'ben', 'recording' => 'r1', 'file' => 8, 'hash' => 'hash b'],
+]);
+$clock->now += 601;
+check('who takes over learns of the earlier file', $claims->claim('anna', 'r1', 'hash a')->earlierFile === 7);
+$claims->storing('ben', 'r1', null);
+check('a file that did not get the content is forgotten', array_column($claims->open(), 'user') === ['anna']);
+$claims->done('anna', 'r1');
+check('nothing about the file stays once it is received', $claims->open() === [] && array_values(array_filter(array_column($table->rows, 'content_hash'))) === ['hash a', 'hash b']);
+
+// A whole request: claim, store, done or release
+$table = new FakeTable();
+$claims = new ReceivedRecordings($table, $clock);
+$stored = 0;
+$store = function (\Closure $note, ?int $earlier) use (&$stored) {
+	$note(5);
+	$stored++;
+};
+$claims->receive('anna', 'r1', 'hash a', $store);
+$claims->receive('anna', 'r1', 'hash a', $store);
+check('a received voice note is stored once', $stored === 1 && $claims->open() === []);
+check('a failed store gives the claim up and says why', throws(fn () => $claims->receive('anna', 'r2', 'hash b', function (\Closure $note) {
+	$note(6);
+	throw new InvalidInputException('no room');
+})));
+$earlierFile = 0;
+$claims->receive('anna', 'r2', 'hash b', function (\Closure $note, ?int $earlier) use (&$earlierFile) {
+	$earlierFile = $earlier;
+});
+check('the next request takes over at once and learns of the file', $earlierFile === 6);
+$claims->claim('anna', 'r3', 'hash c');
+check('while another request is at it, nothing is stored', throws(fn () => $claims->receive('anna', 'r3', 'hash c', $store)) && $stored === 1);
+
+// The browser asks the same question in drafts.js and must get the same answer
+$version = static fn (?array $e) => EntryService::versionAfter(
+	EntryService::cleanContent($e['content'] ?? null),
+	EntryService::validMood($e['mood'] ?? null),
+	EntryService::cleanMoodWord($e['moodWord'] ?? null),
+	EntryService::cleanActivities($e['activities'] ?? []),
+	EntryService::cleanPlace($e['place'] ?? []),
+	EntryService::cleanPrompts($e['prompts'] ?? []),
+);
+foreach (json_decode(file_get_contents(__DIR__ . '/../fixtures/same-entry.json'), true, flags: JSON_THROW_ON_ERROR) as $case) {
+	check('same entry: ' . $case['name'], ($version($case['a']) === $version($case['b'])) === $case['same']);
+}
+
+// The PIN lock
+$clock = new FakeClock();
+$config = new FakeUserConfig();
+$lock = new LockService($config, new FakeHasher(), $clock, new FakeLock());
+$wrong = static function (callable $try): ?WrongPinException {
+	try {
+		$try();
+		return null;
+	} catch (WrongPinException $e) {
+		return $e;
+	}
+};
+check('a PIN is four to twelve digits', LockService::isPin('0000') && LockService::isPin('123456789012') && !LockService::isPin('123') && !LockService::isPin('1234567890123') && !LockService::isPin('12a4') && !LockService::isPin("1234\n") && !LockService::isPin(1234));
+check('without a PIN there is no lock', $lock->state('anna') === ['enabled' => false, 'after' => 5] && throws(fn () => $lock->save('anna', null, null, 15)) && throws(fn () => $lock->save('anna', '12', null, null)) && throws(fn () => $lock->save('anna', '1234', null, 7)));
+$lock->save('anna', '2580', null, 15);
+check('the PIN is not stored as it is', $lock->state('anna') === ['enabled' => true, 'after' => 15] && !in_array('2580', $config->values['anna'], true) && $lock->state('ben')['enabled'] === false);
+check('changing needs the current PIN', $wrong(fn () => $lock->save('anna', '1111', null, null)) !== null && $wrong(fn () => $lock->save('anna', null, '0000', 60)) !== null && $wrong(fn () => $lock->remove('anna', '0000')) !== null && $lock->state('anna') === ['enabled' => true, 'after' => 15]);
+$lock->check('anna', '2580');
+check('the right PIN starts the count anew', !isset($config->values['anna']['lock_failures']) && $wrong(fn () => $lock->check('anna', '0000'))->left === 4);
+for ($i = 0; $i < 3; $i++) {
+	$wrong(fn () => $lock->check('anna', '0000'));
+}
+$fifth = $wrong(fn () => $lock->check('anna', '0000'));
+check('after five wrong PINs a pause', $fifth->wait === 60 && $wrong(fn () => $lock->check('anna', '2580'))?->wait === 60);
+$clock->now += 59;
+check('the pause counts down', $wrong(fn () => $lock->check('anna', '2580'))?->wait === 1);
+$clock->now += 1;
+for ($i = 0; $i < 4; $i++) {
+	$wrong(fn () => $lock->check('anna', '0000'));
+}
+check('the next pause is longer', $wrong(fn () => $lock->check('anna', '0000'))->wait === 300 && LockService::waitAfter(15) === 900 && LockService::waitAfter(20) === 3600 && LockService::waitAfter(500) === 3600 && LockService::waitAfter(6) === 0);
+$lock->reset('anna');
+check('a reset removes the lock and its count', $lock->state('anna') === ['enabled' => false, 'after' => 5] && $config->values['anna'] === [] && $wrong(fn () => $lock->check('anna', 'anything')) === null);
+$lock->save('anna', '2580', null, null);
+for ($i = 0; $i < 5; $i++) {
+	$wrong(fn () => $lock->check('anna', '0000'));
+}
+// What "occ user:setting anna cloudink lock_pin --delete" leaves behind
+unset($config->values['anna']['lock_pin']);
+$lock->save('anna', '1357', null, null);
+check('a new PIN after an administrator removed one has no wait', $wrong(fn () => $lock->check('anna', '1357')) === null);
+
+check('only what an administrator says in exact words counts', ProtectionService::declared('encrypted') === 'encrypted' && ProtectionService::declared(' not-encrypted ') === 'not-encrypted' && ProtectionService::declared('') === 'unknown' && ProtectionService::declared('yes') === 'unknown' && ProtectionService::declared('Encrypted') === 'unknown');
 check('half or impossible coordinates fail', throws(fn () => EntryService::cleanPlace(['lat' => 52.0])) && throws(fn () => EntryService::cleanPlace(['lat' => 91, 'lon' => 0])));
 check('weather is all or nothing', EntryService::cleanWeather(['code' => 3, 'max' => 7.3, 'min' => 3]) === ['code' => 3, 'max' => 7.3, 'min' => 3.0] && EntryService::cleanWeather(['code' => 3, 'max' => 7.3]) === [] && EntryService::cleanWeather('rain') === []);
 check('weather answer is read', WeatherService::read('{"daily":{"weather_code":[3],"temperature_2m_max":[7.3],"temperature_2m_min":[3]}}') === ['code' => 3, 'max' => 7.3, 'min' => 3.0] && WeatherService::read('{"daily":{"weather_code":[null]}}') === null && WeatherService::read('nonsense') === null);
@@ -161,7 +331,9 @@ $rules = "---\n\nEin Gedanke dazwischen.\n\n---\n\nDanach";
 check('text between two rules is kept', MarkdownFile::parse('2026-01-02.md', $rules)['content'] === $rules && MarkdownFile::parse('2026-01-02.md', "---\nHeute: viel passiert\n---\nmehr")['content'] === "---\nHeute: viel passiert\n---\nmehr" && MarkdownFile::parse('2026-01-02.md', "---\nidee: gut\n\nund mehr Text\n---")['content'] !== null);
 $foreign = MarkdownFile::parse('2026-01-02.md', "---\ntitle: Alt\ntags:\n  - a\n- b\n# Notiz\nmood: 4\n---\nText");
 check('front matter of other tools is still read', $foreign['content'] === 'Text' && $foreign['mood'] === 4);
-check('a plain dated file is text', MarkdownFile::parse('2026-01-02.md', "\xEF\xBB\xBFHallo\r\nWelt\r\n")['content'] === "Hallo\nWelt" && MarkdownFile::parse('notiz.md', 'x') === null);
+check('a plain dated file is text, as it is', MarkdownFile::parse('2026-01-02.md', "\xEF\xBB\xBF\nHallo\r\nWelt\r\n")['content'] === "\nHallo\r\nWelt\r\n" && MarkdownFile::parse('notiz.md', 'x') === null);
+check('a file written with Windows line breaks is read', MarkdownFile::parse('2026-01-02.md', "---\r\nmood: 4\r\n---\r\n\r\nHallo\r\nWelt\r\n")['content'] === "Hallo\nWelt");
+check('Windows line breaks inside a text survive the export', MarkdownFile::parse('2026-12-21.md', MarkdownFile::content('2026-12-21', null, null, "a\r\nb\r\n"))['content'] === "a\r\nb\r\n");
 
 $asked = MarkdownFile::content('2026-12-21', null, null, "**A?**\n\n- yes", [], [], [], ['A?', 'B "so"?']);
 check('the questions of a day travel with it', MarkdownFile::parse('2026-12-21.md', $asked)['prompts'] === ['A?', 'B "so"?'] && MarkdownFile::parse('2026-01-02.md', 'x')['prompts'] === []);
@@ -196,12 +368,20 @@ check('imported questions join the own ones with their text', $withAsked['prompt
 $sunny = ['code' => 0, 'max' => 9.0, 'min' => 1.0];
 $there = ['place' => ['lat' => 52, 'lon' => 13], 'weather' => $sunny];
 $here = ['lat' => 52.0, 'lon' => 13.0];
+$day = static fn (?string $content) => ['content' => $content, 'mood' => null, 'moodWord' => null, 'activities' => [], 'place' => []];
+$code = "```\na\n\n\nb\n```";
+$indented = "    a\n\n\n    b";
+check('blank lines inside an indented code block tell two texts apart', ImportService::merge($day($indented), $day("    a\n\n    b"))['content'] === $indented . "\n\n    a\n\n    b");
+check('blank lines inside a code block tell two texts apart', ImportService::merge($day($code), $day("```\na\n\nb\n```"))['content'] === $code . "\n\n```\na\n\nb\n```");
+$once = ImportService::merge($day('own'), $day("new\n\n"))['content'];
+check('the same text is not added twice', ImportService::merge($day($code), $day($code)) === null && ImportService::merge($day($once), $day("new\n\n")) === null && ImportService::merge($day("a\r\nb"), $day("a\nb")) === null);
+check('appending keeps both texts as they are', ImportService::merge($day("```\ncode  \n\n"), $day('new'))['content'] === "```\ncode  \n\nnew" && ImportService::merge($day("own  "), $day("    indented\n\n"))['content'] === "own  \n\n    indented\n\n");
 check('only the weather can be missing', ImportService::lacksWeather($here, [], $there) && !ImportService::lacksWeather($here, $sunny, $there) && !ImportService::lacksWeather(['lat' => 48.1, 'lon' => 11.6], [], $there) && !ImportService::lacksWeather($here, [], ['weather' => []] + $there));
 
 check('a whole number is the same position as a float', EntryService::samePosition(['lat' => 52, 'lon' => 13], ['lat' => 52.0, 'lon' => 13.0]) && !EntryService::samePosition(['lat' => 52, 'lon' => 13], ['lat' => 52.1, 'lon' => 13.0]) && !EntryService::samePosition([], ['lat' => 0.0, 'lon' => 0.0]) && EntryService::samePosition(['name' => 'a'], []));
 $day = static fn (?string $content) => ['content' => $content, 'mood' => null, 'moodWord' => null, 'activities' => [], 'place' => []];
 check('a part of a text is a different text', ImportService::merge($day('The day was lovely and warm.'), $day('lovely'))['content'] === "The day was lovely and warm.\n\nlovely" && ImportService::merge($day("- Tea\n- Cake"), $day('- Tea'))['content'] === "- Tea\n- Cake\n\n- Tea");
-check('paragraphs that are there are not added again', ImportService::merge($day("A\n\nB\n\n\nC"), $day("B\r\n\r\nC")) === null && ImportService::merge($day('A'), $day("A\n")) === null);
+check('paragraphs that are there are not added again', ImportService::merge($day("A\n\nB\n\nC"), $day("B\r\n\r\nC")) === null && ImportService::merge($day('A'), $day("A\n")) === null);
 
 check('earlier attachment folders are remembered once', SettingsService::formerFolders([], 'Cloudink', 'New') === ['Cloudink'] && SettingsService::formerFolders(['Cloudink'], 'New', 'Cloudink') === ['New'] && SettingsService::formerFolders(['A', 'B'], 'C', 'D') === ['C', 'A', 'B']);
 

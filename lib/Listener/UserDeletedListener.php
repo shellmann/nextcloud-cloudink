@@ -6,6 +6,7 @@ namespace OCA\Cloudink\Listener;
 
 use OCA\Cloudink\Db\UserLock;
 use OCA\Cloudink\Service\EntryService;
+use OCA\Cloudink\Service\ReceivedRecordings;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventListener;
 use OCP\User\Events\UserDeletedEvent;
@@ -19,6 +20,7 @@ class UserDeletedListener implements IEventListener {
 	public function __construct(
 		private EntryService $service,
 		private UserLock $lock,
+		private ReceivedRecordings $recordings,
 		private LoggerInterface $logger,
 	) {
 	}
@@ -31,6 +33,7 @@ class UserDeletedListener implements IEventListener {
 		// A failure here must never break Nextcloud's user deletion
 		try {
 			$this->service->deleteUserData($userId);
+			$this->recordings->deleteUserData($userId);
 			$this->lock->delete($userId);
 		} catch (\Throwable $e) {
 			$this->logger->error('Cloudink: cleanup of deleted user failed', ['exception' => $e, 'userId' => $userId]);

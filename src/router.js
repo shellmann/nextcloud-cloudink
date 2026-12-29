@@ -6,6 +6,7 @@ import JournalView from './views/JournalView.vue'
 import OneDayView from './views/OneDayView.vue'
 import OnThisDayView from './views/OnThisDayView.vue'
 import PhotosView from './views/PhotosView.vue'
+import PrivacyView from './views/PrivacyView.vue'
 import SearchView from './views/SearchView.vue'
 import SettingsView from './views/SettingsView.vue'
 import StatisticsView from './views/StatisticsView.vue'
@@ -42,6 +43,7 @@ const routes = [
 	},
 	{ path: '/search', name: 'search', component: SearchView, meta: { title: () => t('cloudink', 'Search') } },
 	{ path: '/settings', name: 'settings', component: SettingsView, meta: { title: () => t('cloudink', 'Settings') } },
+	{ path: '/settings/privacy', name: 'privacy', component: PrivacyView, meta: { title: () => t('cloudink', 'Privacy') } },
 	{ path: '/one-day', name: 'oneDay', component: OneDayView, meta: { section: 'lookback', title: () => t('cloudink', 'One day a year') } },
 	{
 		path: '/statistics',

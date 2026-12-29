@@ -45,10 +45,13 @@ class WeatherService {
 					'timezone' => 'auto',
 				],
 				'timeout' => 6,
+				// A redirect could lead away from https, with the position in its address
+				'allow_redirects' => false,
 			]);
 			return self::read((string)$response->getBody());
 		} catch (\Exception $e) {
-			$this->logger->info('Cloudink: no weather', ['exception' => $e]);
+			// Not the exception itself: its message holds the address with the position
+			$this->logger->info('Cloudink: no weather', ['error' => $e::class, 'status' => $e->getCode()]);
 			return null;
 		}
 	}

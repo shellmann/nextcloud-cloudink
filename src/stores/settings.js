@@ -2,8 +2,9 @@ import { showError, showSuccess } from '@nextcloud/dialogs/toast'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
 import { defineStore } from 'pinia'
-import { saveSettings } from '../api.js'
+import { fetchSettings, saveSettings } from '../api.js'
 import { mergeList } from '../utils/lists.js'
+import { services } from '../utils/services.js'
 
 const DEFAULTS = {
 	reminder: false,
@@ -26,10 +27,19 @@ const DEFAULTS = {
 	places: false,
 	weather: false,
 	map: false,
+	// false when the administrator's address for the map is not valid
+	mapAvailable: true,
+	// the map service is another than the one agreed to
+	mapChanged: false,
+	// which services the server asks now
+	mapServices: '',
 }
 
 /** Saved as changes to what the server has, not as a whole */
 const LISTS = ['activities', 'templates']
+
+// Tells the other tabs that a switch for the map changed
+const otherTabs = typeof BroadcastChannel === 'function' ? new BroadcastChannel('cloudink-settings') : null
 
 // The toasts on screen, so that quick changes do not pile them up
 let successToast = null
@@ -50,6 +60,12 @@ export const useSettingsStore = defineStore('settings', {
 			saveState: 'idle',
 			queue: Promise.resolve(),
 		}
+	},
+
+	getters: {
+		// The page was loaded with other services than the server asks now: what
+		// it shows is not what would be agreed to
+		mapStale: (state) => state.mapServices !== services().id,
 	},
 
 	actions: {
@@ -80,9 +96,15 @@ export const useSettingsStore = defineStore('settings', {
 				const lists = keys.filter((key) => LISTS.includes(key))
 				// What the lists were before the change
 				const base = Object.fromEntries(lists.map((key) => [key, this.server[key]]))
+				// An agreement to the map says which services were shown
+				if (payload.map === true) {
+					payload.mapServices = services().id
+				}
 				let ok = true
+				let refused = false
 				try {
 					const saved = await saveSettings(lists.length ? { ...payload, base } : payload)
+					refused = payload.map === true && saved?.map === false && saved.mapServices !== payload.mapServices
 					for (const key of keys) {
 						// The server's list may hold more, added by another tab or
 						// device. A later change here started from what was sent.
@@ -90,10 +112,28 @@ export const useSettingsStore = defineStore('settings', {
 							this[key] = saved?.[key] ?? payload[key]
 							this.server[key] = this[key]
 						} else {
-							this.server[key] = payload[key]
+							// A later change of a list started from what was sent
+							this.server[key] = LISTS.includes(key) ? payload[key] : saved?.[key] ?? payload[key]
+							// The server may have decided otherwise
+							if (!LISTS.includes(key) && this.changes[key] === mine[key]) {
+								this[key] = this.server[key]
+							}
 						}
 					}
 					this.failed = this.failed.filter((key) => !keys.includes(key))
+					if (keys.includes('map') || keys.includes('places')) {
+						otherTabs?.postMessage('changed')
+					}
+					// What else the server derives or changed with it
+					for (const [key, value] of Object.entries(saved ?? {})) {
+						if (keys.includes(key) || LISTS.includes(key) || this.failed.includes(key)) {
+							continue
+						}
+						if (this.changes[key] === mine[key]) {
+							this[key] = value
+						}
+						this.server[key] = value
+					}
 				} catch (e) {
 					ok = false
 					console.error('Cloudink: could not save settings', e)
@@ -105,7 +145,13 @@ export const useSettingsStore = defineStore('settings', {
 					this.failed = [...new Set([...this.failed, ...last])]
 				}
 				this.saveState = this.failed.length ? 'error' : 'saved'
-				this.announce(ok)
+				if (refused) {
+					successToast?.hideToast()
+					errorToast?.hideToast()
+					errorToast = showError(t('cloudink', 'The map service changed while this page was open. Reload the page to see the new one.'))
+				} else {
+					this.announce(ok)
+				}
 			})
 			return this.queue
 		},
@@ -146,6 +192,29 @@ export const useSettingsStore = defineStore('settings', {
 			// A failed one must not hold back later changes
 			this.queue = done.then(() => {}, () => {})
 			return done
+		},
+
+		/**
+		 * Look what the server has now: another tab or device may have changed
+		 * it, above all switched the map off.
+		 *
+		 * @return {Promise<boolean>} false when the server could not be asked
+		 */
+		async refresh() {
+			try {
+				await this.runOnServer(async () => ({ settings: await fetchSettings() }))
+				return true
+			} catch (e) {
+				console.error('Cloudink: could not load the settings', e)
+				return false
+			}
+		},
+
+		/** Follow changes made in other tabs */
+		listen() {
+			if (otherTabs) {
+				otherTabs.onmessage = () => this.refresh()
+			}
 		},
 
 		/**

@@ -26,18 +26,19 @@ export function daySeries(moods, today, days) {
 }
 
 /**
- * First day (Monday) of the week or month of a date
+ * First day of the week or month of a date
  *
  * @param {string} iso 'YYYY-MM-DD'
  * @param {'week'|'month'} unit period
+ * @param {number} firstDay of a week: 0 = Sunday, 1 = Monday, …
  * @return {string}
  */
-function periodStart(iso, unit) {
+function periodStart(iso, unit, firstDay) {
 	const date = fromIso(iso)
 	if (unit === 'month') {
 		return toIso(new Date(date.getFullYear(), date.getMonth(), 1))
 	}
-	return addDays(iso, -((date.getDay() + 6) % 7))
+	return addDays(iso, -((date.getDay() - firstDay + 7) % 7))
 }
 
 /**
@@ -47,17 +48,18 @@ function periodStart(iso, unit) {
  * @param {string} today a day of the last period
  * @param {'week'|'month'} unit period
  * @param {number} count number of periods
+ * @param {number} [firstDay] of a week: 0 = Sunday, 1 = Monday, …
  * @return {Array<{date: string, value: number|null, count: number}>}
  */
-export function periodSeries(moods, today, unit, count) {
+export function periodSeries(moods, today, unit, count, firstDay = 1) {
 	const groups = new Map()
 	for (const [date, mood] of byDate(moods)) {
-		const start = periodStart(date, unit)
+		const start = periodStart(date, unit, firstDay)
 		groups.set(start, [...(groups.get(start) ?? []), mood])
 	}
-	const starts = [periodStart(today, unit)]
+	const starts = [periodStart(today, unit, firstDay)]
 	while (starts.length < count) {
-		starts.unshift(periodStart(addDays(starts[0], -1), unit))
+		starts.unshift(periodStart(addDays(starts[0], -1), unit, firstDay))
 	}
 	return starts.map((date) => {
 		const values = groups.get(date) ?? []

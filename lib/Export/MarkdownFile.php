@@ -21,7 +21,11 @@ class MarkdownFile {
 		if (!preg_match('~(?:^|/)(\d{4}-\d{2}-\d{2})\.md$~D', $path, $name)) {
 			return null;
 		}
-		$data = str_replace("\r\n", "\n", preg_replace('/^\xEF\xBB\xBF/', '', $data) ?? $data);
+		$data = preg_replace('/^\xEF\xBB\xBF/', '', $data) ?? $data;
+		// A header with Windows line breaks: the whole file was written like that
+		if (str_starts_with($data, "---\r\n")) {
+			$data = str_replace("\r\n", "\n", $data);
+		}
 		$fields = [];
 		if (preg_match('/^---\n(.*?)\n---(?:\n|$)/s', $data, $front) && self::isFrontMatter($front[1])) {
 			foreach (explode("\n", $front[1]) as $line) {
@@ -32,8 +36,13 @@ class MarkdownFile {
 				}
 			}
 			$data = substr($data, strlen($front[0]));
+			// Exactly the line breaks content() put around the text
+			if (str_starts_with($data, "\n")) {
+				$data = preg_replace('/\n$/D', '', substr($data, 1)) ?? '';
+			}
 		}
-		$content = rtrim(preg_replace('/^\n/', '', $data) ?? '');
+		// Anything else stays as it is: blank lines and spaces can mean something
+		$content = $data;
 		return [
 			'date' => $name[1],
 			'content' => $content === '' ? null : $content,
@@ -95,7 +104,7 @@ class MarkdownFile {
 				$head[] = $key . ': ' . $json($value);
 			}
 		}
-		$body = $text === null ? '' : "\n" . rtrim($text) . "\n";
+		$body = $text === null ? '' : "\n" . $text . "\n";
 		return "---\n" . implode("\n", $head) . "\n---\n" . $body;
 	}
 }

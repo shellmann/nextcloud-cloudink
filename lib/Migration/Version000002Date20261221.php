@@ -11,7 +11,7 @@ use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
 /**
- * v0.5.0 — activities, place and weather of a day, each as JSON text, and a
+ * v0.1.0 — activities, place and weather of a day, each as JSON text, and a
  * revision counter so that a write can insist on what it has read.
  */
 class Version000002Date20261221 extends SimpleMigrationStep {
