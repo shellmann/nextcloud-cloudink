@@ -18,7 +18,7 @@
     },
     "dependencies": {
         "@fontsource/lora": "^5.2.0",
-        "@fontsource/nunito": "^5.2.0",
+        "@fontsource/nunito": "^6.0.0",
         "@nextcloud/auth": "^2.6.0",
         "@nextcloud/axios": "^2.5.0",
         "@nextcloud/dialogs": "^8.0.0",
