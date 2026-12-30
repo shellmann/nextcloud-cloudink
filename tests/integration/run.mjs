@@ -5,7 +5,7 @@
 // With --keep the instance stays, under a name and port of its own, so that no
 // later run removes it.
 import { execFileSync, spawnSync } from 'node:child_process'
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash, randomBytes, randomInt } from 'node:crypto'
 import { realpathSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
@@ -372,7 +372,7 @@ async function isolation(a, b) {
 }
 
 async function lock(a, b) {
-	const pin = String(100000 + randomBytes(3).readUIntBE(0, 3) % 900000)
+	const pin = String(randomInt(100000, 1000000))
 	const wrong = pin === '000000' ? '111111' : '000000'
 	const unlock = (who, value) => who.call('/lock/unlock', { method: 'POST', json: { pin: value } })
 
