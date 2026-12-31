@@ -207,7 +207,8 @@ class SettingsService {
 			}
 			$list = $check($change[$key]);
 			if (isset($change['base'][$key])) {
-				$list = $check(Lists::merge($check($change['base'][$key]), $before[$key], $list));
+				$merge = $key === 'templates' ? Lists::mergeTemplates(...) : Lists::merge(...);
+				$list = $check($merge($check($change['base'][$key]), $before[$key], $list));
 			}
 			$arrays[$key] = $list;
 		}

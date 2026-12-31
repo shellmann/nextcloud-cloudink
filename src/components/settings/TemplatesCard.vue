@@ -7,7 +7,7 @@
 					type="button"
 					class="lb-pill"
 					:aria-label="t('cloudink', 'Edit {name}', { name: template.label }, { escape: false })"
-					@click="edit(template)">
+					@click="edit(template, $event)">
 					{{ t('cloudink', 'Edit') }}
 				</button>
 				<button
@@ -29,12 +29,18 @@
 				type="text"
 				maxlength="40">
 			<label for="cloudink-template-questions">{{ t('cloudink', 'Questions, one per line') }}</label>
-			<textarea id="cloudink-template-questions" v-model="draft.questions" rows="5" />
+			<textarea
+				id="cloudink-template-questions"
+				v-model="draft.questions"
+				aria-describedby="cloudink-template-unfit"
+				:aria-invalid="unfit.length > 0"
+				rows="5" />
+			<QuestionLimits id="cloudink-template-unfit" :lines="unfit" />
 			<div class="settings__row">
 				<button type="submit" class="lb-pill" :disabled="!complete">
 					{{ t('cloudink', 'Save template') }}
 				</button>
-				<button type="button" class="lb-pill" @click="draft = null">
+				<button type="button" class="lb-pill" @click="close">
 					{{ t('cloudink', 'Cancel') }}
 				</button>
 				<!-- Only fills the fields: nothing is changed until it is saved -->
@@ -48,7 +54,11 @@
 			</div>
 		</form>
 		<div v-else class="settings__row">
-			<button type="button" class="lb-pill" @click="edit(null)">
+			<button
+				ref="newButton"
+				type="button"
+				class="lb-pill"
+				@click="edit(null, $event)">
 				{{ t('cloudink', 'New template') }}
 			</button>
 		</div>
@@ -72,14 +82,16 @@
 </template>
 
 <script>
+import QuestionLimits from './QuestionLimits.vue'
 import { useSettingsStore } from '../../stores/settings.js'
 import { newId } from '../../utils/activities.js'
-import { allTemplates, restoredTemplate, withoutTemplate, withTemplate, writingTemplates } from '../../utils/templates.js'
+import { allTemplates, restoredTemplate, unfitLines, withoutTemplate, withTemplate, writingTemplates } from '../../utils/templates.js'
 
 const questionLines = (text) => text.split('\n').map((q) => q.trim()).filter(Boolean)
 
 export default {
 	name: 'TemplatesCard',
+	components: { QuestionLimits },
 
 	data() {
 		return { draft: null }
@@ -103,14 +115,23 @@ export default {
 			return writingTemplates().find((t) => t.id === this.draft?.id)
 		},
 
+		unfit() {
+			return unfitLines(this.draft?.questions ?? '')
+		},
+
 		complete() {
 			const lines = questionLines(this.draft?.questions ?? '')
 			return Boolean(this.draft?.title.trim()) && lines.length > 0 && lines.length <= 20
+				&& this.unfit.length === 0
 		},
 	},
 
 	methods: {
-		edit(template) {
+		edit(template, event) {
+			// The button to go back to when the form is closed
+			if (event) {
+				this.opener = event.currentTarget
+			}
 			this.draft = template
 				? { id: template.id, title: template.label, questions: template.questions.join('\n') }
 				: { id: null, title: '', questions: '' }
@@ -128,7 +149,17 @@ export default {
 				questions: questionLines(this.draft.questions),
 			})
 			this.store.update({ templates })
+			this.close()
+		},
+
+		// The form goes, and the focus must not go with it
+		close() {
 			this.draft = null
+			this.$nextTick(() => {
+				// "New template" is drawn anew once the form is gone
+				const button = this.opener?.isConnected ? this.opener : this.$refs.newButton
+				button?.focus()
+			})
 		},
 
 		remove(template) {

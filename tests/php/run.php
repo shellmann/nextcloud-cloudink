@@ -409,12 +409,19 @@ check('a built-in prompt may keep its texts and be hidden', Lists::templates([$w
 check('an own prompt still needs a title and a question', throws(fn () => Lists::templates([['id' => 't', 'title' => '', 'questions' => ['?']]])) && throws(fn () => Lists::templates([['id' => 't', 'title' => 'T', 'questions' => []]])));
 $full = array_map(static fn (int $i) => ['id' => "t$i", 'title' => 'T', 'questions' => ['?']], range(1, Lists::MAX_TEMPLATES));
 check('changed built-in prompts do not take the place of own ones', count(Lists::templates([...$full, $week])) === Lists::MAX_TEMPLATES + 1 && throws(fn () => Lists::templates([...$full, $prompt('one more')])));
-$imported = Lists::withImported(['templates' => $full] + $none, ['templates' => [$prompt('one more'), $week]]);
+$imported = Lists::withImported(['templates' => $full] + $none, ['templates' => [$prompt('one more'), ['questions' => ['?'], 'hidden' => false] + $week]]);
 check('an import never goes beyond the limit of own prompts', $imported['templates']['added'] === 1 && !throws(fn () => Lists::templates($imported['templates']['list'])));
 check('questions of the day are cleaned and limited', Lists::dailyQuestions(['**Why?**', ' ', 'How?']) === ['Why?', 'How?'] && Lists::dailyQuestions([]) === [] && throws(fn () => Lists::dailyQuestions('x')) && throws(fn () => Lists::dailyQuestions(array_fill(0, 101, '?'))));
 $taken = Lists::withImported($none, ['dailyQuestions' => ['Why?']]);
 $kept = Lists::withImported(['dailyQuestions' => ['Mine?']] + $none, ['dailyQuestions' => ['Why?']]);
 check('imported questions of the day never replace own ones', $taken['dailyQuestions'] === ['list' => ['Why?'], 'added' => 1] && $kept['dailyQuestions'] === ['list' => ['Mine?'], 'added' => 0]);
+
+$five = static fn (string $title, array $questions, bool $hidden = false) => ['id' => 'five-minutes', 'title' => $title, 'questions' => $questions, 'hidden' => $hidden];
+check('two first changes of a built-in prompt keep both fields', Lists::mergeTemplates([], [$five('Short', [])], [$five('', ['Why?'])]) === [$five('Short', ['Why?'])]);
+check('taking one change back keeps the other made elsewhere', Lists::mergeTemplates([$five('', ['Why?'])], [$five('Short', ['Why?'])], []) === [$five('Short', [])]);
+check('a built-in prompt as it came is not stored by a merge', Lists::mergeTemplates([$five('Short', [])], [$five('Short', [])], []) === [] && Lists::mergeTemplates([], [], [$prompt('own')]) === [$prompt('own')]);
+$removed = Lists::withImported($none, ['templates' => [$five('', [], true), $five('Short', [], true), $five('', [])]]);
+check('an import never removes a built-in prompt', $removed['templates'] === ['list' => [], 'added' => 0]);
 
 echo $failures === 0 ? "All checks passed\n" : "$failures check(s) failed\n";
 exit($failures === 0 ? 0 : 1);

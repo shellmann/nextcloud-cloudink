@@ -5,6 +5,7 @@ import { defineStore } from 'pinia'
 import { fetchSettings, saveSettings } from '../api.js'
 import { mergeList } from '../utils/lists.js'
 import { services } from '../utils/services.js'
+import { mergeTemplates } from '../utils/templates.js'
 
 const DEFAULTS = {
 	reminder: false,
@@ -227,7 +228,8 @@ export const useSettingsStore = defineStore('settings', {
 		fromServer(settings) {
 			for (const [key, value] of Object.entries(settings ?? {})) {
 				if (LISTS.includes(key)) {
-					this[key] = mergeList(this.server[key], value, this[key])
+					const merge = key === 'templates' ? mergeTemplates : mergeList
+					this[key] = merge(this.server[key], value, this[key])
 				} else if (JSON.stringify(this[key]) === JSON.stringify(this.server[key])) {
 					this[key] = value
 				}

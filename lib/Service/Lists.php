@@ -159,6 +159,13 @@ class Lists {
 	 * @return array<'activities'|'templates'|'dailyQuestions', array{list: list<mixed>, added: int}>
 	 */
 	public static function withImported(array $own, array $imported): array {
+		// A built-in prompt is there already: an import may bring other texts for
+		// it, but never take it away
+		if (is_array($imported['templates'] ?? null)) {
+			$imported['templates'] = array_filter($imported['templates'], static fn (mixed $item) => !is_array($item)
+				|| !in_array($item['id'] ?? null, self::BUILT_IN_TEMPLATES, true)
+				|| (empty($item['hidden']) && (!empty($item['title']) || !empty($item['questions']))));
+		}
 		$new = [];
 		foreach ([
 			'activities' => [self::MAX_ACTIVITY_COUNT, self::activities(...), []],
@@ -221,6 +228,31 @@ class Lists {
 			}
 		}
 		return $result;
+	}
+
+	/**
+	 * merge() for the writing prompts. A built-in one as it came has no item;
+	 * without one to start from, the later of two changes would take back what
+	 * the other changed in different fields.
+	 *
+	 * @param list<array> $base
+	 * @param list<array> $now
+	 * @param list<array> $mine
+	 * @return list<array>
+	 */
+	public static function mergeTemplates(array $base, array $now, array $mine): array {
+		$plain = array_map(
+			static fn (string $id) => ['id' => $id, 'title' => '', 'questions' => [], 'hidden' => false],
+			self::BUILT_IN_TEMPLATES,
+		);
+		$filled = static fn (array $list) => [...$list, ...array_filter(
+			$plain,
+			static fn (array $item) => !in_array($item['id'], array_column($list, 'id'), true),
+		)];
+		return array_values(array_filter(
+			self::merge($filled($base), $filled($now), $filled($mine)),
+			static fn (array $item) => !in_array($item, $plain, true),
+		));
 	}
 
 	/** A folder inside the user's files, never the files as a whole */

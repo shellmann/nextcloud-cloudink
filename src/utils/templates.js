@@ -1,4 +1,8 @@
 import { t } from '@nextcloud/l10n'
+import { mergeList } from './lists.js'
+
+// As on the server, which would cut a longer question
+export const MAX_QUESTION_LENGTH = 200
 
 /**
  * Writing prompts. A template only adds questions; the answers stay free text.
@@ -165,6 +169,39 @@ export function withoutTemplate(stored, id) {
 export function restoredTemplate(stored, id) {
 	const change = stored.find((t) => t.id === id)
 	return change ? replaced(stored, id, asStored({ ...change, hidden: false })) : stored
+}
+
+/**
+ * mergeList for the writing prompts. A built-in one as it came has no item;
+ * without one to start from, one of two changes would take back what the other
+ * changed in different fields. Mirrors Lists::mergeTemplates on the server.
+ *
+ * @param {object[]} base the templates the change started from
+ * @param {object[]} now the templates as the server has them
+ * @param {object[]} mine the changed templates
+ * @return {object[]}
+ */
+export function mergeTemplates(base, now, mine) {
+	const plain = writingTemplates().map(({ id }) => ({ id, title: '', questions: [], hidden: false }))
+	const filled = (list) => [
+		...list ?? [],
+		...plain.filter((item) => !list?.some((t) => t.id === item.id)),
+	]
+	const builtIn = new Set(plain.map((item) => item.id))
+	return mergeList(filled(base), filled(now), filled(mine))
+		.filter((item) => !builtIn.has(item.id) || asStored(item))
+}
+
+/**
+ * The server cuts long questions and takes ** out, as they are written in
+ * bold. So that nothing changes unnoticed, such lines are not saved at all.
+ *
+ * @param {string} text questions, one per line
+ * @return {number[]} the numbers of the lines that would be changed
+ */
+export function unfitLines(text) {
+	const unfit = (line) => line.includes('**') || [...line.trim()].length > MAX_QUESTION_LENGTH
+	return text.split('\n').flatMap((line, i) => (unfit(line) ? [i + 1] : []))
 }
 
 /**

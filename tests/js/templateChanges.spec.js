@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { dailyQuestion, questions } from '../../src/utils/questions.js'
-import { allTemplates, restoredTemplate, withoutTemplate, withTemplate, writingTemplates } from '../../src/utils/templates.js'
+import { allTemplates, mergeTemplates, restoredTemplate, unfitLines, withoutTemplate, withTemplate, writingTemplates } from '../../src/utils/templates.js'
 
 const [five] = writingTemplates()
 const asItCame = { id: five.id, title: five.label, questions: five.questions }
@@ -41,6 +41,31 @@ describe('built-in templates', () => {
 		expect(stored).toEqual([own])
 		expect(withTemplate(stored, { ...own, title: 'Night' })).toEqual([{ ...own, title: 'Night' }])
 		expect(withoutTemplate(stored, own.id)).toEqual([])
+	})
+})
+
+describe('two changes of one built-in template', () => {
+	const change = (title, questions) => ({ id: five.id, title, questions, hidden: false })
+
+	it('keep both fields, also when neither had a change to start from', () => {
+		expect(mergeTemplates([], [change('Short', [])], [change('', ['Why?'])])).toEqual([change('Short', ['Why?'])])
+	})
+
+	it('keep the other one when one is taken back', () => {
+		const before = [change('', ['Why?'])]
+		expect(mergeTemplates(before, [change('Short', ['Why?'])], [])).toEqual([change('Short', [])])
+	})
+
+	it('leave nothing for a template as it came', () => {
+		expect(mergeTemplates([], [], [own])).toEqual([own])
+		expect(mergeTemplates([change('Short', [])], [change('Short', [])], [])).toEqual([])
+	})
+})
+
+describe('questions that the server would alter', () => {
+	it('are named by their line', () => {
+		const text = ['Fine?', 'x'.repeat(201), '', '**Bold?**', 'x'.repeat(200), '\u{1F600}'.repeat(200)].join('\n')
+		expect(unfitLines(text)).toEqual([2, 4])
 	})
 })
 

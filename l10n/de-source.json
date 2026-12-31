@@ -594,10 +594,14 @@
 	"Save questions": "Fragen speichern",
 	"Use the original questions": "Ursprüngliche Fragen verwenden",
 	"Edit questions": "Fragen bearbeiten",
-	"You use your own questions. They stay as you wrote them.": "Du verwendest eigene Fragen. Sie bleiben, wie du sie geschrieben hast.",
 	"You use the questions of Cloudink. They follow the language of Nextcloud.": "Du verwendest die Fragen von Cloudink. Sie folgen der Sprache von Nextcloud.",
 	"_%n question of the day_::_%n questions of the day_": [
 		"%n Frage des Tages",
 		"%n Fragen des Tages"
+	],
+	"You use your own questions. They stay as you wrote them, and new questions of later versions of Cloudink are not added.": "Du verwendest eigene Fragen. Sie bleiben, wie du sie geschrieben hast; neue Fragen aus späteren Versionen von Cloudink kommen nicht dazu.",
+	"_Please change line {lines}: a question has at most {max} characters and no **, it is shown in bold anyway._::_Please change lines {lines}: a question has at most {max} characters and no **, it is shown in bold anyway._": [
+		"Bitte ändere Zeile {lines}: Eine Frage hat höchstens {max} Zeichen und kein **, sie wird ohnehin fett dargestellt.",
+		"Bitte ändere die Zeilen {lines}: Eine Frage hat höchstens {max} Zeichen und kein **, sie wird ohnehin fett dargestellt."
 	]
 }
