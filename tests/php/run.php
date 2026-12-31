@@ -410,7 +410,7 @@ check('an own prompt still needs a title and a question', throws(fn () => Lists:
 $full = array_map(static fn (int $i) => ['id' => "t$i", 'title' => 'T', 'questions' => ['?']], range(1, Lists::MAX_TEMPLATES));
 check('changed built-in prompts do not take the place of own ones', count(Lists::templates([...$full, $week])) === Lists::MAX_TEMPLATES + 1 && throws(fn () => Lists::templates([...$full, $prompt('one more')])));
 $imported = Lists::withImported(['templates' => $full] + $none, ['templates' => [$prompt('one more'), ['questions' => ['?'], 'hidden' => false] + $week]]);
-check('an import never goes beyond the limit of own prompts', $imported['templates']['added'] === 1 && !throws(fn () => Lists::templates($imported['templates']['list'])));
+check('an import never goes beyond the limit of own prompts', $imported['templates']['added'] === 0 && $imported['templates']['completed'] === 1 && !throws(fn () => Lists::templates($imported['templates']['list'])));
 check('questions of the day are cleaned and limited', Lists::dailyQuestions(['**Why?**', ' ', 'How?']) === ['Why?', 'How?'] && Lists::dailyQuestions([]) === [] && throws(fn () => Lists::dailyQuestions('x')) && throws(fn () => Lists::dailyQuestions(array_fill(0, 101, '?'))));
 $taken = Lists::withImported($none, ['dailyQuestions' => ['Why?']]);
 $kept = Lists::withImported(['dailyQuestions' => ['Mine?']] + $none, ['dailyQuestions' => ['Why?']]);
@@ -421,17 +421,20 @@ check('two first changes of a built-in prompt keep both fields', Lists::mergeTem
 check('taking one change back keeps the other made elsewhere', Lists::mergeTemplates([$five('', ['Why?'])], [$five('Short', ['Why?'])], []) === [$five('Short', [])]);
 check('a built-in prompt as it came is not stored by a merge', Lists::mergeTemplates([$five('Short', [])], [$five('Short', [])], []) === [] && Lists::mergeTemplates([], [], [$prompt('own')]) === [$prompt('own')]);
 $removed = Lists::withImported($none, ['templates' => [$five('', [], true), $five('', [])]]);
-check('an import never removes a built-in prompt', $removed['templates'] === ['list' => [], 'added' => 0]);
+check('an import never removes a built-in prompt', $removed['templates'] === ['list' => [], 'added' => 0, 'completed' => 0]);
 $texts = Lists::withImported($none, ['templates' => [$five('Short', ['Why?'], true)]]);
-check('the texts of a removed built-in prompt come along, in use', $texts['templates'] === ['list' => [$five('Short', ['Why?'])], 'added' => 1]);
+check('the texts of a removed built-in prompt come along, in use', $texts['templates'] === ['list' => [$five('Short', ['Why?'])], 'added' => 0, 'completed' => 1]);
 
 $gone = ['templates' => [$five('', [], true)]] + $none;
 $got = Lists::withImported($gone, ['templates' => [$five('Short', ['Why?'])]]);
-check('a removed built-in prompt gets imported texts and stays removed', $got['templates'] === ['list' => [$five('Short', ['Why?'], true)], 'added' => 1]);
+check('a removed built-in prompt gets imported texts and stays removed', $got['templates'] === ['list' => [$five('Short', ['Why?'], true)], 'added' => 0, 'completed' => 1]);
 $part = Lists::withImported(['templates' => [$five('Mine', [])]] + $none, ['templates' => [$five('Other', ['Why?'], true)]]);
-check('imported texts only take the place of the app\'s own', $part['templates'] === ['list' => [$five('Mine', ['Why?'])], 'added' => 1]);
+check('imported texts only take the place of the app\'s own', $part['templates'] === ['list' => [$five('Mine', ['Why?'])], 'added' => 0, 'completed' => 1]);
 $again = Lists::withImported(['templates' => $got['templates']['list']] + $none, ['templates' => [$five('Else', ['How?'])]]);
-check('texts of the user stay, and an import twice adds nothing', $again['templates'] === ['list' => $got['templates']['list'], 'added' => 0]);
+check('texts of the user stay, and an import twice adds nothing', $again['templates'] === ['list' => $got['templates']['list'], 'added' => 0, 'completed' => 0]);
+
+$zero = Lists::withImported(['templates' => [$five('0', [])]] + $none, ['templates' => [$five('Other', ['Why?'])]]);
+check('a title "0" is one and stays', $zero['templates']['list'] === [$five('0', ['Why?'])]);
 
 echo $failures === 0 ? "All checks passed\n" : "$failures check(s) failed\n";
 exit($failures === 0 ? 0 : 1);

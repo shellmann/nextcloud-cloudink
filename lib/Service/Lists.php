@@ -152,11 +152,12 @@ class Lists {
 
 	/**
 	 * What imported lists add to the user's own: per list the whole new list and
-	 * how many of its items are new or got texts.
+	 * how many of its items are new. For the templates also how many built-in
+	 * ones got texts: those are completed, not new.
 	 *
 	 * @param array{activities: list<array>, templates: list<array>, dailyQuestions: list<string>} $own
 	 * @param array<string, mixed> $imported
-	 * @return array<'activities'|'templates'|'dailyQuestions', array{list: list<mixed>, added: int}>
+	 * @return array<'activities'|'templates'|'dailyQuestions', array{list: list<mixed>, added: int, completed?: int}>
 	 */
 	public static function withImported(array $own, array $imported): array {
 		if (is_array($imported['templates'] ?? null)) {
@@ -171,9 +172,12 @@ class Lists {
 			if ($key === 'templates') {
 				$list = self::withTexts($list, $imported[$key] ?? []);
 			}
-			// New items, and built-in prompts that got texts
-			$added = array_filter($list, static fn (array $item) => !in_array($item, $own[$key], true));
-			$new[$key] = ['list' => $list, 'added' => count($added)];
+			$changed = array_filter($list, static fn (array $item) => !in_array($item, $own[$key], true));
+			$new[$key] = ['list' => $list, 'added' => count($changed)];
+			if ($key === 'templates') {
+				$completed = count(array_intersect(array_column($changed, 'id'), self::BUILT_IN_TEMPLATES));
+				$new[$key] = ['list' => $list, 'added' => count($changed) - $completed, 'completed' => $completed];
+			}
 		}
 		// The questions of the day are one list: it is taken only where the user
 		// has none of their own
@@ -230,7 +234,8 @@ class Lists {
 				} catch (InvalidInputException) {
 					continue;
 				}
-				$item['title'] = $item['title'] ?: $clean['title'];
+				// Not ?: as a title "0" is one
+				$item['title'] = $item['title'] !== '' ? $item['title'] : $clean['title'];
 				$item['questions'] = $item['questions'] ?: $clean['questions'];
 				break;
 			}

@@ -605,6 +605,14 @@ OC.L10N.register(
 		"_Please change line {lines}: a question has at most {max} characters and no **, it is shown in bold anyway._::_Please change lines {lines}: a question has at most {max} characters and no **, it is shown in bold anyway._": [
 			"Bitte ändere Zeile {lines}: Eine Frage hat höchstens {max} Zeichen und kein **, sie wird ohnehin fett dargestellt.",
 			"Bitte ändere die Zeilen {lines}: Eine Frage hat höchstens {max} Zeichen und kein **, sie wird ohnehin fett dargestellt."
+		],
+		"_texts for %n built-in template_::_texts for %n built-in templates_": [
+			"Texte für %n mitgelieferte Vorlage",
+			"Texte für %n mitgelieferte Vorlagen"
+		],
+		"_%n template completed_::_%n templates completed_": [
+			"%n Vorlage ergänzt",
+			"%n Vorlagen ergänzt"
 		]
 	},
 	"nplurals=2; plural=(n != 1);"

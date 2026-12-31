@@ -132,16 +132,20 @@ class SettingsService {
 	 * and written without another save in between.
 	 *
 	 * @param array<string, mixed> $imported
-	 * @return array{activities: int, templates: int, dailyQuestions: int} how many were new
+	 * @return array{activities: int, templates: int, completedTemplates: int, dailyQuestions: int} how
+	 * many were new, and how many built-in templates got texts
 	 */
 	public function addToLists(string $userId, array $imported): array {
 		return $this->locked($userId, function () use ($userId, $imported) {
 			$added = [];
 			foreach (Lists::withImported($this->get($userId), $imported) as $key => $new) {
-				if ($new['added'] > 0) {
+				if ($new['added'] > 0 || ($new['completed'] ?? 0) > 0) {
 					$this->config->setValueArray($userId, Application::APP_ID, self::configKey($key), $new['list']);
 				}
 				$added[$key] = $new['added'];
+				if (isset($new['completed'])) {
+					$added['completedTemplates'] = $new['completed'];
+				}
 			}
 			return $added;
 		});

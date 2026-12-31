@@ -27,7 +27,7 @@ class ImportService {
 	/**
 	 * What is in the ZIP, without storing anything.
 	 *
-	 * @return array{days: int, existing: int, from: ?string, to: ?string, activities: int, templates: int, dailyQuestions: int, invalid: string[]}
+	 * @return array{days: int, existing: int, from: ?string, to: ?string, activities: int, templates: int, completedTemplates: int, dailyQuestions: int, invalid: string[]}
 	 */
 	public function preview(string $userId, string $zipPath): array {
 		['days' => $days, 'lists' => $lists, 'invalid' => $invalid] = self::read($zipPath);
@@ -43,6 +43,7 @@ class ImportService {
 			'to' => array_key_last($days),
 			'activities' => $new['activities']['added'],
 			'templates' => $new['templates']['added'],
+			'completedTemplates' => $new['templates']['completed'],
 			'dailyQuestions' => $new['dailyQuestions']['added'],
 			'invalid' => array_slice($invalid, 0, 10),
 		];
@@ -50,7 +51,7 @@ class ImportService {
 
 	/**
 	 * @param bool $append add to days that exist, instead of leaving them alone
-	 * @return array{added: int, appended: int, skipped: int, activities: int, templates: int, dailyQuestions: int, failed: string[], settings: array}
+	 * @return array{added: int, appended: int, skipped: int, activities: int, templates: int, completedTemplates: int, dailyQuestions: int, failed: string[], settings: array}
 	 */
 	public function run(string $userId, string $zipPath, bool $append): array {
 		['days' => $days, 'lists' => $lists, 'invalid' => $failed] = self::read($zipPath);
