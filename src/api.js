@@ -125,6 +125,11 @@ export async function markTourSeen() {
 	await http.put(base('/tour'))
 }
 
+/** @param {string} version "What's new" was read up to */
+export async function markWhatsNewSeen(version) {
+	await http.put(base('/whats-new'), { version })
+}
+
 /**
  * @param {object} settings the settings to change
  * @return {Promise<object>}

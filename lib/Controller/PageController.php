@@ -9,6 +9,7 @@ use OCA\Cloudink\Service\LockService;
 use OCA\Cloudink\Service\ServiceAddresses;
 use OCA\Cloudink\Service\SettingsService;
 use OCA\Cloudink\Service\TourService;
+use OCA\Cloudink\Service\WhatsNewService;
 use OCA\Text\Event\LoadEditor;
 use OCP\App\IAppManager;
 use OCP\AppFramework\Controller;
@@ -35,6 +36,7 @@ class PageController extends Controller {
 		private LockService $lock,
 		private TourService $tour,
 		private IAppManager $appManager,
+		private WhatsNewService $whatsNew,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -55,6 +57,7 @@ class PageController extends Controller {
 			$this->initialState->provideInitialState('lock', $this->lock->state($user->getUID()));
 			$this->initialState->provideInitialState('tour', $this->tour->isDue($user->getUID()));
 			$this->initialState->provideInitialState('version', $this->appManager->getAppVersion(Application::APP_ID));
+			$this->initialState->provideInitialState('whatsNew', $this->whatsNew->state($user->getUID()));
 		}
 		Util::addTranslations(Application::APP_ID);
 		Util::addScript(Application::APP_ID, 'nextcloud-cloudink-main');

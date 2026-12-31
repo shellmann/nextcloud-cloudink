@@ -16,6 +16,7 @@ export const LINKS = {
 	openStreetMap: 'https://www.openstreetmap.org/about',
 	documentation: `${REPOSITORY}/blob/main/${getLanguage().startsWith('de') ? 'README.de.md' : 'README.md'}`,
 	source: REPOSITORY,
+	changelog: `${REPOSITORY}/blob/main/CHANGELOG.md`,
 	issues: `${REPOSITORY}/issues`,
 	licence: `${REPOSITORY}/blob/main/LICENSE`,
 	appStore: 'https://apps.nextcloud.com/apps/cloudink',

@@ -58,6 +58,7 @@
 			</div>
 			<LockScreen v-if="lock.locked" />
 			<WelcomeTour v-if="tour.open && lock.opened && !lock.locked" />
+			<WhatsNewDialog v-if="whatsNew.notes.length && !tour.open && lock.opened && !lock.locked" />
 		</NcAppContent>
 	</NcContent>
 </template>
@@ -79,11 +80,13 @@ import PencilOutline from 'vue-material-design-icons/PencilOutline.vue'
 import LockScreen from './components/LockScreen.vue'
 import SectionTabs from './components/SectionTabs.vue'
 import WelcomeTour from './components/WelcomeTour.vue'
+import WhatsNewDialog from './components/WhatsNewDialog.vue'
 import { saveEntry } from './api.js'
 import { useLockStore } from './stores/lock.js'
 import { useRecordingsStore } from './stores/recordings.js'
 import { useSettingsStore } from './stores/settings.js'
 import { useTourStore } from './stores/tour.js'
+import { useWhatsNewStore } from './stores/whatsNew.js'
 import { formatDate } from './utils/dates.js'
 import { syncDrafts } from './utils/sync.js'
 
@@ -109,6 +112,7 @@ export default {
 		LockScreen,
 		SectionTabs,
 		WelcomeTour,
+		WhatsNewDialog,
 	},
 
 	computed: {
@@ -122,6 +126,10 @@ export default {
 
 		tour() {
 			return useTourStore()
+		},
+
+		whatsNew() {
+			return useWhatsNewStore()
 		},
 
 		// So browser tabs, history and screen readers tell the pages apart

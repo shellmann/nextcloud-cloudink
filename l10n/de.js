@@ -613,7 +613,13 @@ OC.L10N.register(
 		"_%n template completed_::_%n templates completed_": [
 			"%n Vorlage ergänzt",
 			"%n Vorlagen ergänzt"
-		]
+		],
+		"What’s new in Cloudink": "Neu in Cloudink",
+		"Version {version}": "Version {version}",
+		"All changes on GitHub": "Alle Änderungen auf GitHub",
+		"Got it": "Verstanden",
+		"The built-in templates can be edited, removed and brought back, in Settings under “Templates”.": "Die mitgelieferten Vorlagen lassen sich bearbeiten, entfernen und zurückholen, in den Einstellungen unter „Vorlagen“.",
+		"You can replace the questions of the day with your own, in Settings under “Question of the day”.": "Du kannst die Fragen des Tages durch eigene ersetzen, in den Einstellungen unter „Frage des Tages“."
 	},
 	"nplurals=2; plural=(n != 1);"
 );
