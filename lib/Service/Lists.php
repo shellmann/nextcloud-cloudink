@@ -152,7 +152,7 @@ class Lists {
 
 	/**
 	 * What imported lists add to the user's own: per list the whole new list and
-	 * how many of its items are new.
+	 * how many of its items are new or got texts.
 	 *
 	 * @param array{activities: list<array>, templates: list<array>, dailyQuestions: list<string>} $own
 	 * @param array<string, mixed> $imported
@@ -168,7 +168,12 @@ class Lists {
 			'templates' => [self::MAX_TEMPLATES, self::templates(...), self::BUILT_IN_TEMPLATES],
 		] as $key => [$max, $check, $free]) {
 			$list = self::addMissing($own[$key], $imported[$key] ?? [], $max, $check, $free);
-			$new[$key] = ['list' => $list, 'added' => count($list) - count($own[$key])];
+			if ($key === 'templates') {
+				$list = self::withTexts($list, $imported[$key] ?? []);
+			}
+			// New items, and built-in prompts that got texts
+			$added = array_filter($list, static fn (array $item) => !in_array($item, $own[$key], true));
+			$new[$key] = ['list' => $list, 'added' => count($added)];
 		}
 		// The questions of the day are one list: it is taken only where the user
 		// has none of their own
@@ -201,6 +206,37 @@ class Lists {
 			$kept[] = $item;
 		}
 		return $kept;
+	}
+
+	/**
+	 * Of a built-in prompt only what was changed is kept, so there is room for
+	 * imported texts wherever the app's own are still in use. A removed one
+	 * stays removed, and has them when it is brought back.
+	 *
+	 * @param list<array> $own
+	 * @return list<array>
+	 */
+	private static function withTexts(array $own, mixed $imported): array {
+		foreach ($own as &$item) {
+			if (!in_array($item['id'], self::BUILT_IN_TEMPLATES, true)) {
+				continue;
+			}
+			foreach (is_array($imported) ? $imported : [] as $other) {
+				if (!is_array($other) || ($other['id'] ?? null) !== $item['id']) {
+					continue;
+				}
+				try {
+					$clean = self::templates([$other])[0];
+				} catch (InvalidInputException) {
+					continue;
+				}
+				$item['title'] = $item['title'] ?: $clean['title'];
+				$item['questions'] = $item['questions'] ?: $clean['questions'];
+				break;
+			}
+		}
+		unset($item);
+		return $own;
 	}
 
 	/**

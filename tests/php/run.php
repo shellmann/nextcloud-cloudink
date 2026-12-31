@@ -425,5 +425,13 @@ check('an import never removes a built-in prompt', $removed['templates'] === ['l
 $texts = Lists::withImported($none, ['templates' => [$five('Short', ['Why?'], true)]]);
 check('the texts of a removed built-in prompt come along, in use', $texts['templates'] === ['list' => [$five('Short', ['Why?'])], 'added' => 1]);
 
+$gone = ['templates' => [$five('', [], true)]] + $none;
+$got = Lists::withImported($gone, ['templates' => [$five('Short', ['Why?'])]]);
+check('a removed built-in prompt gets imported texts and stays removed', $got['templates'] === ['list' => [$five('Short', ['Why?'], true)], 'added' => 1]);
+$part = Lists::withImported(['templates' => [$five('Mine', [])]] + $none, ['templates' => [$five('Other', ['Why?'], true)]]);
+check('imported texts only take the place of the app\'s own', $part['templates'] === ['list' => [$five('Mine', ['Why?'])], 'added' => 1]);
+$again = Lists::withImported(['templates' => $got['templates']['list']] + $none, ['templates' => [$five('Else', ['How?'])]]);
+check('texts of the user stay, and an import twice adds nothing', $again['templates'] === ['list' => $got['templates']['list'], 'added' => 0]);
+
 echo $failures === 0 ? "All checks passed\n" : "$failures check(s) failed\n";
 exit($failures === 0 ? 0 : 1);
