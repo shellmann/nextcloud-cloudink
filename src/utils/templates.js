@@ -205,6 +205,25 @@ export function unfitLines(text) {
 }
 
 /**
+ * The server saves tabs and other control characters as spaces. Turn them into
+ * spaces in the field itself, so that it shows what will be kept.
+ *
+ * @param {Event} event input of a field
+ * @return {string} the value of the field
+ */
+export function showAsSaved({ target }) {
+	// Line breaks stay, they part the questions
+	const value = target.value.replace(/[^\P{Cc}\n]/gu, ' ')
+	if (value !== target.value) {
+		// One sign for one, so the cursor stays where it was
+		const { selectionStart, selectionEnd } = target
+		target.value = value
+		target.setSelectionRange(selectionStart, selectionEnd)
+	}
+	return value
+}
+
+/**
  * A list item with text from elsewhere (event or film title), which must not
  * turn into formatting, links or pictures.
  *

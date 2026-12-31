@@ -159,12 +159,8 @@ class Lists {
 	 * @return array<'activities'|'templates'|'dailyQuestions', array{list: list<mixed>, added: int}>
 	 */
 	public static function withImported(array $own, array $imported): array {
-		// A built-in prompt is there already: an import may bring other texts for
-		// it, but never take it away
 		if (is_array($imported['templates'] ?? null)) {
-			$imported['templates'] = array_filter($imported['templates'], static fn (mixed $item) => !is_array($item)
-				|| !in_array($item['id'] ?? null, self::BUILT_IN_TEMPLATES, true)
-				|| (empty($item['hidden']) && (!empty($item['title']) || !empty($item['questions']))));
+			$imported['templates'] = self::keptInUse($imported['templates']);
 		}
 		$new = [];
 		foreach ([
@@ -186,6 +182,25 @@ class Lists {
 		}
 		$new['dailyQuestions'] = ['list' => $questions ?: $own['dailyQuestions'], 'added' => count($questions)];
 		return $new;
+	}
+
+	/**
+	 * A built-in prompt is there already: an import may bring other texts for
+	 * it, but never take it away. So the texts of a removed one come in use,
+	 * where they would otherwise be lost.
+	 */
+	private static function keptInUse(array $templates): array {
+		$kept = [];
+		foreach ($templates as $item) {
+			if (is_array($item) && in_array($item['id'] ?? null, self::BUILT_IN_TEMPLATES, true)) {
+				if (($item['title'] ?? '') === '' && ($item['questions'] ?? []) === []) {
+					continue;
+				}
+				$item['hidden'] = false;
+			}
+			$kept[] = $item;
+		}
+		return $kept;
 	}
 
 	/**

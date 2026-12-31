@@ -420,8 +420,10 @@ $five = static fn (string $title, array $questions, bool $hidden = false) => ['i
 check('two first changes of a built-in prompt keep both fields', Lists::mergeTemplates([], [$five('Short', [])], [$five('', ['Why?'])]) === [$five('Short', ['Why?'])]);
 check('taking one change back keeps the other made elsewhere', Lists::mergeTemplates([$five('', ['Why?'])], [$five('Short', ['Why?'])], []) === [$five('Short', [])]);
 check('a built-in prompt as it came is not stored by a merge', Lists::mergeTemplates([$five('Short', [])], [$five('Short', [])], []) === [] && Lists::mergeTemplates([], [], [$prompt('own')]) === [$prompt('own')]);
-$removed = Lists::withImported($none, ['templates' => [$five('', [], true), $five('Short', [], true), $five('', [])]]);
+$removed = Lists::withImported($none, ['templates' => [$five('', [], true), $five('', [])]]);
 check('an import never removes a built-in prompt', $removed['templates'] === ['list' => [], 'added' => 0]);
+$texts = Lists::withImported($none, ['templates' => [$five('Short', ['Why?'], true)]]);
+check('the texts of a removed built-in prompt come along, in use', $texts['templates'] === ['list' => [$five('Short', ['Why?'])], 'added' => 1]);
 
 echo $failures === 0 ? "All checks passed\n" : "$failures check(s) failed\n";
 exit($failures === 0 ? 0 : 1);

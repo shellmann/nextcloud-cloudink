@@ -6,6 +6,7 @@
 				<button
 					type="button"
 					class="lb-pill"
+					:data-edit="template.id"
 					:aria-label="t('cloudink', 'Edit {name}', { name: template.label }, { escape: false })"
 					@click="edit(template, $event)">
 					{{ t('cloudink', 'Edit') }}
@@ -27,14 +28,16 @@
 				ref="title"
 				v-model="draft.title"
 				type="text"
-				maxlength="40">
+				maxlength="40"
+				@input="draft.title = showAsSaved($event)">
 			<label for="cloudink-template-questions">{{ t('cloudink', 'Questions, one per line') }}</label>
 			<textarea
 				id="cloudink-template-questions"
 				v-model="draft.questions"
 				aria-describedby="cloudink-template-unfit"
 				:aria-invalid="unfit.length > 0"
-				rows="5" />
+				rows="5"
+				@input="draft.questions = showAsSaved($event)" />
 			<QuestionLimits id="cloudink-template-unfit" :lines="unfit" />
 			<div class="settings__row">
 				<button type="submit" class="lb-pill" :disabled="!complete">
@@ -73,6 +76,7 @@
 				:key="template.id"
 				type="button"
 				class="lb-pill"
+				:data-restore="template.id"
 				:aria-label="t('cloudink', 'Bring back {name}', { name: template.label }, { escape: false })"
 				@click="bringBack(template)">
 				{{ template.label }}
@@ -85,7 +89,7 @@
 import QuestionLimits from './QuestionLimits.vue'
 import { useSettingsStore } from '../../stores/settings.js'
 import { newId } from '../../utils/activities.js'
-import { allTemplates, restoredTemplate, unfitLines, withoutTemplate, withTemplate, writingTemplates } from '../../utils/templates.js'
+import { allTemplates, restoredTemplate, showAsSaved, unfitLines, withoutTemplate, withTemplate, writingTemplates } from '../../utils/templates.js'
 
 const questionLines = (text) => text.split('\n').map((q) => q.trim()).filter(Boolean)
 
@@ -127,6 +131,8 @@ export default {
 	},
 
 	methods: {
+		showAsSaved,
+
 		edit(template, event) {
 			// The button to go back to when the form is closed
 			if (event) {
@@ -163,11 +169,30 @@ export default {
 		},
 
 		remove(template) {
+			const at = this.shown.findIndex((t) => t.id === template.id)
 			this.store.update({ templates: withoutTemplate(this.store.templates, template.id) })
+			if (template.builtIn) {
+				this.focusButton(`[data-restore="${template.id}"]`)
+				return
+			}
+			// An own one is gone: on to its neighbour
+			const next = this.shown[at] ?? this.shown[at - 1]
+			this.focusButton(next && `[data-edit="${next.id}"]`)
 		},
 
 		bringBack(template) {
 			this.store.update({ templates: restoredTemplate(this.store.templates, template.id) })
+			this.focusButton(`[data-edit="${template.id}"]`)
+		},
+
+		// The pressed button goes away, and the focus must not go with it
+		focusButton(selector) {
+			this.$nextTick(() => {
+				const button = selector && this.$el.querySelector(selector)
+				// With no template left there is "New template", or the open form
+				const other = this.$refs.newButton ?? this.$refs.title
+				;(button || other)?.focus()
+			})
 		},
 	},
 }

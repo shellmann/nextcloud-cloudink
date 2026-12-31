@@ -12,7 +12,8 @@
 				v-model="draft"
 				aria-describedby="cloudink-daily-questions-count cloudink-daily-questions-unfit"
 				:aria-invalid="unfit.length > 0"
-				rows="12" />
+				rows="12"
+				@input="draft = showAsSaved($event)" />
 			<p id="cloudink-daily-questions-count" class="settings__hint">
 				{{ t('cloudink', 'From 1 to {max} questions. Now: {count}', { max, count: lines.length }) }}
 			</p>
@@ -52,7 +53,7 @@
 import QuestionLimits from './QuestionLimits.vue'
 import { useSettingsStore } from '../../stores/settings.js'
 import { questions } from '../../utils/questions.js'
-import { unfitLines } from '../../utils/templates.js'
+import { showAsSaved, unfitLines } from '../../utils/templates.js'
 
 // As on the server
 const MAX = 100
@@ -88,6 +89,8 @@ export default {
 	},
 
 	methods: {
+		showAsSaved,
+
 		edit() {
 			const own = this.store.dailyQuestions
 			this.draft = (own.length ? own : this.original).join('\n')
