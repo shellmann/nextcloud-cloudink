@@ -12,6 +12,13 @@
 				</li>
 			</ul>
 		</section>
+		<!-- As in Settings › About -->
+		<p class="whats-new__rate">
+			{{ t('cloudink', 'Do you like Cloudink?') }}
+			<ExternalLink :href="links.appStore">
+				{{ t('cloudink', 'Rate it in the Nextcloud app store') }}
+			</ExternalLink>
+		</p>
 		<p>
 			<ExternalLink :href="links.changelog">
 				{{ t('cloudink', 'All changes on GitHub') }}
@@ -53,6 +60,10 @@ export default {
 	margin: 0 0 4px;
 	font-size: 16px;
 	font-weight: 700;
+}
+
+.whats-new__rate {
+	margin-bottom: 8px;
 }
 
 .whats-new__items {

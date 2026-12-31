@@ -46,6 +46,7 @@ describe('the dialog', () => {
 			},
 		})
 		expect(dialog.text()).toContain('Version 0.3.0')
+		expect(dialog.find('a[href="https://apps.nextcloud.com/apps/cloudink"]').text()).toContain('Rate it')
 
 		await dialog.find('button').trigger('click')
 		expect(store.notes).toEqual([])
