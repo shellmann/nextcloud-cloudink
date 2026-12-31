@@ -46,6 +46,12 @@ class WhatsNewService {
 			|| version_compare($version, $this->appManager->getAppVersion(Application::APP_ID), '>')) {
 			throw new InvalidInputException('invalid version');
 		}
+		// A tab left open since before an update closes its dialog late: what
+		// was read since then stays read
+		$stored = $this->config->getValueString($userId, Application::APP_ID, self::KEY);
+		if ($stored !== '' && version_compare($version, $stored, '<=')) {
+			return;
+		}
 		$this->config->setValueString($userId, Application::APP_ID, self::KEY, $version);
 	}
 }

@@ -429,6 +429,8 @@ async function welcomeTour(fresh, writer) {
 	check('who has used it before starts from the last release without the dialog', used.lastSeen === '0.2.0', used)
 	const read = await writer.call('/whats-new', { method: 'PUT', json: { version: used.current } })
 	check('what was read is remembered', read.status === 200 && (await pageState(writer, 'whatsNew')).lastSeen === used.current, read)
+	const late = await writer.call('/whats-new', { method: 'PUT', json: { version: '0.2.0' } })
+	check('a tab from before an update does not take that back', late.status === 200 && (await pageState(writer, 'whatsNew')).lastSeen === used.current, late)
 	const beyond = await writer.call('/whats-new', { method: 'PUT', json: { version: '99.0.0' } })
 	check('a version that is not installed cannot be marked as read', beyond.status === 400, beyond)
 }

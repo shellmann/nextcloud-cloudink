@@ -35,6 +35,21 @@ describe('release notes', () => {
 describe('the dialog', () => {
 	beforeEach(() => setActivePinia(createPinia()))
 
+	it('waits for another visit while Nextcloud welcomes', () => {
+		// Not run here: the address only has to be in the page
+		const script = document.createElement('script')
+		script.type = 'text/plain'
+		script.setAttribute('src', '/apps/firstrunwizard/js/firstrunwizard-activate.mjs?v=1')
+		document.head.append(script)
+		try {
+			const store = useWhatsNewStore()
+			expect(store.notes).toEqual([])
+			expect(markWhatsNewSeen).not.toHaveBeenCalled()
+		} finally {
+			script.remove()
+		}
+	})
+
 	it('names what is new, and once closed does not come back', async () => {
 		const store = useWhatsNewStore()
 		expect(versions(store.notes)).toEqual(['0.3.0'])
