@@ -106,6 +106,11 @@ export const useSettingsStore = defineStore('settings', {
 				let refused = false
 				try {
 					const saved = await saveSettings(lists.length ? { ...payload, base } : payload)
+					// Right after an update by hand the old PHP may still run: it
+					// answers without having heard of a new setting
+					if (saved && keys.some((key) => !(key in saved))) {
+						throw new Error('the server does not know this setting yet')
+					}
 					refused = payload.map === true && saved?.map === false && saved.mapServices !== payload.mapServices
 					for (const key of keys) {
 						// The server's list may hold more, added by another tab or

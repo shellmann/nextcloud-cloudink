@@ -58,6 +58,21 @@ describe('saving settings', () => {
 		expect(await useSettingsStore().refresh()).toBe(false)
 	})
 
+	it('does not say saved when the server does not know the setting', async () => {
+		// As an older version answers right after an update by hand
+		saveSettings.mockResolvedValue({ mood: true })
+		const store = useSettingsStore()
+		await store.update({ dailyQuestions: ['Why?'] })
+		expect(store.saveState).toBe('error')
+		expect(showSuccess).not.toHaveBeenCalled()
+		// What was written stays, to be saved again
+		expect(store.dailyQuestions).toEqual(['Why?'])
+
+		saveSettings.mockResolvedValue({ dailyQuestions: ['Why?'] })
+		await store.update({ dailyQuestions: ['Why?'] })
+		expect(store.saveState).toBe('saved')
+	})
+
 	it('switches weather and map off with the places', async () => {
 		const store = useSettingsStore()
 		await store.update({ places: false })

@@ -77,8 +77,11 @@ Fragen, Aktivitäten und Einträge bleiben, wie sie sind.
 
 ## Installieren
 
-Cloudink ist noch nicht im Nextcloud-App-Store. Aus dem Quelltext braucht es Nextcloud 35,
-PHP 8.3 oder neuer und Node.js 26 zum Bauen.
+Cloudink ist im [Nextcloud App Store](https://apps.nextcloud.com/apps/cloudink): in Nextcloud
+**Apps** öffnen und danach suchen, oder `occ app:install cloudink`. Nötig sind Nextcloud 35 und
+PHP 8.3 oder neuer.
+
+Wer stattdessen aus dem Quelltext installiert, braucht zum Bauen außerdem Node.js 26.
 
 ```bash
 git clone https://github.com/shellmann/nextcloud-cloudink.git cloudink   # im Apps-Verzeichnis
@@ -88,6 +91,10 @@ npm run build           # Übersetzungen + Bundle nach js/
 ```
 
 Danach die App einschalten: `occ app:enable cloudink`.
+
+Nach einem Update von Hand `occ upgrade` ausführen und dann PHP oder den Webserver neu starten (bei
+Docker: den Container). Bis dahin läuft womöglich noch der alte Code, und neue Adressen antworten
+mit 404.
 
 ## Entwickeln
 
@@ -100,7 +107,6 @@ Routen PHP neu starten, sonst antwortet Nextcloud mit 404. Nach Frontend-Änderu
 Ein Hintergrundjob (`ReminderJob`) schickt die tägliche Benachrichtigung. Er braucht auf dem Server
 den System-Cron (alle 5 Minuten); im Modus „AJAX“ kommt sie nur, wenn jemand Nextcloud benutzt.
 Zum Testen: `occ background-job:list`, dann `occ background-job:execute <id> --force-execute`.
-Nach einem Versionswechsel `occ upgrade`.
 
 ## Fotos
 

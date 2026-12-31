@@ -221,7 +221,10 @@ export default {
 }
 
 .list__title {
-	flex: 1;
+	// A name too long for the line breaks, also one without spaces
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow-wrap: anywhere;
 	font-weight: 700;
 }
 

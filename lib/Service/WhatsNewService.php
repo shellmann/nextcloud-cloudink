@@ -6,6 +6,7 @@ namespace OCA\Cloudink\Service;
 
 use OCA\Cloudink\AppInfo\Application;
 use OCA\Cloudink\Db\EntryMapper;
+use OCA\Cloudink\Db\UserLock;
 use OCP\App\IAppManager;
 use OCP\Config\IUserConfig;
 
@@ -22,6 +23,7 @@ class WhatsNewService {
 		private IUserConfig $config,
 		private IAppManager $appManager,
 		private EntryMapper $entries,
+		private UserLock $lock,
 	) {
 	}
 
@@ -47,11 +49,14 @@ class WhatsNewService {
 			throw new InvalidInputException('invalid version');
 		}
 		// A tab left open since before an update closes its dialog late: what
-		// was read since then stays read
-		$stored = $this->config->getValueString($userId, Application::APP_ID, self::KEY);
-		if ($stored !== '' && version_compare($version, $stored, '<=')) {
-			return;
-		}
-		$this->config->setValueString($userId, Application::APP_ID, self::KEY, $version);
+		// was read since then stays read. Locked, so that two at once cannot
+		// undo that
+		$this->lock->run($userId, function () use ($userId, $version): void {
+			$this->config->clearCache($userId);
+			$stored = $this->config->getValueString($userId, Application::APP_ID, self::KEY);
+			if ($stored === '' || version_compare($version, $stored, '>')) {
+				$this->config->setValueString($userId, Application::APP_ID, self::KEY, $version);
+			}
+		});
 	}
 }
