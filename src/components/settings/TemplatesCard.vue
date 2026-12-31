@@ -3,21 +3,24 @@
 		<ul class="list">
 			<li v-for="template in shown" :key="template.id" class="settings__row">
 				<span class="list__title">{{ template.label }}</span>
-				<button
-					type="button"
-					class="lb-pill"
-					:data-edit="template.id"
-					:aria-label="t('cloudink', 'Edit {name}', { name: template.label }, { escape: false })"
-					@click="edit(template, $event)">
-					{{ t('cloudink', 'Edit') }}
-				</button>
-				<button
-					type="button"
-					class="lb-pill"
-					:aria-label="t('cloudink', 'Remove {name}', { name: template.label }, { escape: false })"
-					@click="remove(template)">
-					{{ t('cloudink', 'Remove') }}
-				</button>
+				<!-- Together, so that a long name sends both to the next line -->
+				<span class="list__actions">
+					<button
+						type="button"
+						class="lb-pill"
+						:data-edit="template.id"
+						:aria-label="t('cloudink', 'Edit {name}', { name: template.label }, { escape: false })"
+						@click="edit(template, $event)">
+						{{ t('cloudink', 'Edit') }}
+					</button>
+					<button
+						type="button"
+						class="lb-pill"
+						:aria-label="t('cloudink', 'Remove {name}', { name: template.label }, { escape: false })"
+						@click="remove(template)">
+						{{ t('cloudink', 'Remove') }}
+					</button>
+				</span>
 			</li>
 		</ul>
 
@@ -34,11 +37,17 @@
 			<textarea
 				id="cloudink-template-questions"
 				v-model="draft.questions"
-				aria-describedby="cloudink-template-unfit"
-				:aria-invalid="unfit.length > 0"
+				aria-describedby="cloudink-template-unfit cloudink-template-count"
+				:aria-invalid="unfit.length > 0 || lines.length > max"
 				rows="5"
 				@input="draft.questions = showAsSaved($event)" />
 			<QuestionLimits id="cloudink-template-unfit" :lines="unfit" />
+			<!-- Why "Save template" cannot be pressed -->
+			<p id="cloudink-template-count" class="settings__hint" role="status">
+				<template v-if="lines.length > max">
+					{{ t('cloudink', 'From 1 to {max} questions. Now: {count}', { max, count: lines.length }) }}
+				</template>
+			</p>
 			<div class="settings__row">
 				<button type="submit" class="lb-pill" :disabled="!complete">
 					{{ t('cloudink', 'Save template') }}
@@ -91,6 +100,9 @@ import { useSettingsStore } from '../../stores/settings.js'
 import { newId } from '../../utils/activities.js'
 import { allTemplates, restoredTemplate, showAsSaved, unfitLines, withoutTemplate, withTemplate, writingTemplates } from '../../utils/templates.js'
 
+// As on the server
+const MAX = 20
+
 const questionLines = (text) => text.split('\n').map((q) => q.trim()).filter(Boolean)
 
 export default {
@@ -98,7 +110,7 @@ export default {
 	components: { QuestionLimits },
 
 	data() {
-		return { draft: null }
+		return { draft: null, max: MAX }
 	},
 
 	computed: {
@@ -119,13 +131,16 @@ export default {
 			return writingTemplates().find((t) => t.id === this.draft?.id)
 		},
 
+		lines() {
+			return questionLines(this.draft?.questions ?? '')
+		},
+
 		unfit() {
 			return unfitLines(this.draft?.questions ?? '')
 		},
 
 		complete() {
-			const lines = questionLines(this.draft?.questions ?? '')
-			return Boolean(this.draft?.title.trim()) && lines.length > 0 && lines.length <= 20
+			return Boolean(this.draft?.title.trim()) && this.lines.length > 0 && this.lines.length <= MAX
 				&& this.unfit.length === 0
 		},
 	},
@@ -152,7 +167,7 @@ export default {
 			const templates = withTemplate(this.store.templates, {
 				id: this.draft.id ?? newId('t'),
 				title: this.draft.title.trim(),
-				questions: questionLines(this.draft.questions),
+				questions: this.lines,
 			})
 			this.store.update({ templates })
 			this.close()
@@ -208,6 +223,12 @@ export default {
 .list__title {
 	flex: 1;
 	font-weight: 700;
+}
+
+.list__actions {
+	display: flex;
+	gap: 8px;
+	margin-inline-start: auto;
 }
 
 .form {

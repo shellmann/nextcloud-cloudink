@@ -705,7 +705,10 @@ export default {
 }
 
 .today__edit {
-	align-self: center;
+	/* As high as the templates next to it, to be hit as easily */
+	display: inline-flex;
+	align-items: center;
+	min-height: 30px;
 	margin-inline-start: 6px;
 	font-size: 13px;
 	text-decoration: underline;

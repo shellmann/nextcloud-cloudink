@@ -64,7 +64,7 @@ import { formatDate } from '../../utils/dates.js'
 function listParts({ activities, templates, dailyQuestions }) {
 	return [
 		activities ? n('cloudink', '%n activity', '%n activities', activities) : '',
-		templates ? n('cloudink', '%n writing prompt', '%n writing prompts', templates) : '',
+		templates ? n('cloudink', '%n own template', '%n own templates', templates) : '',
 		dailyQuestions ? n('cloudink', '%n question of the day', '%n questions of the day', dailyQuestions) : '',
 	].filter(Boolean)
 }

@@ -101,3 +101,18 @@ describe('the form of a template', () => {
 		}
 	})
 })
+
+describe('a template with too many questions', () => {
+	it('says why it cannot be saved', async () => {
+		open(TemplatesCard)
+		await button('New template').trigger('click')
+		await card.find('#cloudink-template-title').setValue('Long')
+		const count = card.find('#cloudink-template-count')
+		expect(count.text()).toBe('')
+
+		await card.find('textarea').setValue('Why?\n'.repeat(21))
+		expect(count.text()).toContain('Now: 21')
+		expect(card.find('textarea').attributes('aria-invalid')).toBe('true')
+		expect(button('Save template').attributes('disabled')).toBeDefined()
+	})
+})

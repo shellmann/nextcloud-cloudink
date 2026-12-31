@@ -290,7 +290,7 @@ OC.L10N.register(
 			"%n Aktivität",
 			"%n Aktivitäten"
 		],
-		"_%n writing prompt_::_%n writing prompts_": [
+		"_%n own template_::_%n own templates_": [
 			"%n eigene Vorlage",
 			"%n eigene Vorlagen"
 		],
