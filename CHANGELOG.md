@@ -7,9 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-31
+
 ### Added
 - The built-in templates can be edited, removed and brought back, in Settings › Templates
 - The questions of the day can be replaced by your own, one per line, in Settings › Question of the day
+- The export holds your questions of the day; an import takes them over where you have none of your own
 - After an update, a “What’s new” dialog names once what has changed
 
 ## [0.2.0] - 2026-12-29

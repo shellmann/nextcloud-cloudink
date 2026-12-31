@@ -21,7 +21,7 @@ Außerdem: [Ein Tag im Jahr](screenshots/one-day-a-year.png) und [die Einführun
 
 Ein Eintrag pro Tag, Stimmung 1–5 mit einem Wort, Frage des Tages, Vorlagen, Eintragsliste, Kalender mit Fotos, Fotoübersicht, Suche, „An diesem Tag“, [„Ein Tag im Jahr“](https://www.suhrkamp.de/buch/christa-wolf-ein-tag-im-jahr-t-9783518460078) (nach Christa Wolf), Stimmungskurve und Statistik, tägliche
 Erinnerung, Fotos, Export und Import, Fokusmodus und Einstellungen. Dazu Aktivitäten, eigene
-Vorlagen, Fotos und Sprachnotizen am Tag, [Kalender](https://apps.nextcloud.com/apps/calendar)termine und Gesehenes aus [MovieDB](https://apps.nextcloud.com/apps/moviedb) sowie (auf
+Vorlagen und Fragen des Tages, Fotos und Sprachnotizen am Tag, [Kalender](https://apps.nextcloud.com/apps/calendar)termine und Gesehenes aus [MovieDB](https://apps.nextcloud.com/apps/moviedb) sowie (auf
 Wunsch) Ort, Wetter und Karte.
 Geschrieben wird mit dem Editor von Nextcloud Text (Markdown); ohne die Text-App gibt es ein
 einfaches Textfeld. Link-Vorschauen holt Nextcloud bei Bedarf von der verlinkten Seite.
@@ -73,7 +73,7 @@ Nextcloud-Einstellungen unter „Persönliche Einstellungen“. „Sprache“ be
 „Regionale Einstellungen“ die Datumsformate, Zahlen und den ersten Wochentag. Wer eine andere
 Sprache eingestellt hat, sieht Englisch oder, wenn der Browser Deutsch wünscht, Deutsch.
 Auch „Deutsch (Förmlich: Sie)“ zeigt Deutsch, allerdings per Du. Selbst geschriebene Vorlagen,
-Aktivitäten und Einträge bleiben, wie sie sind.
+Fragen, Aktivitäten und Einträge bleiben, wie sie sind.
 
 ## Installieren
 
@@ -138,8 +138,8 @@ nicht zum Tag. Verlinkt ist Memories' Seite „An diesem Tag“.
 ## Export und Import
 
 „Als Markdown herunterladen“ liefert ein ZIP mit einer Datei je Tag (`2026/2026-12-21.md`; Datum,
-Stimmung, Aktivitäten, Ort und Wetter im Kopf) und einer `settings.json` mit Aktivitäten und eigenen
-Vorlagen. Anhänge sind nicht dabei, sie liegen schon als Dateien in der Nextcloud. Ein PDF entsteht
+Stimmung, Aktivitäten, Ort und Wetter im Kopf) und einer `settings.json` mit Aktivitäten, eigenen
+Vorlagen und eigenen Fragen des Tages. Anhänge sind nicht dabei, sie liegen schon als Dateien in der Nextcloud. Ein PDF entsteht
 über den Druckdialog des Browsers.
 
 Der Import liest dieselbe ZIP-Datei (auch Markdown-Dateien ohne Kopf, wenn sie wie das Datum heißen;

@@ -92,7 +92,7 @@ English (the source texts) and German. There is no language setting in Cloudink:
 Nextcloud settings under "Personal info". "Language" decides the texts, "Locale" the date formats,
 numbers and first day of the week. Someone with another language sees English, or German if their
 browser asks for German. Formal German ("Deutsch (Förmlich: Sie)") shows German too, though it says
-"du". Your own prompts, activities and entries stay as you wrote them.
+"du". Your own prompts, questions, activities and entries stay as you wrote them.
 
 To add a language, create `l10n/<code>-source.json` next to the German one and add its plural rule
 to `l10n/build-l10n.js`.

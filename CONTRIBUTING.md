@@ -33,6 +33,7 @@ CI runs all of these on every pull request.
 - Follow the existing code style (`declare(strict_types=1)` in PHP, ESLint for JavaScript and Vue)
 - Texts are written in English in the code; add the German text to `l10n/de-source.json` and run `npm run l10n`
 - Add an entry under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md) for changes users notice
+- With a new version, add what people notice to `src/utils/releaseNotes.js`; the app shows it once after the update
 
 Cloudink is a journal. Never put real journal entries, photos or places into tests, issues or screenshots.
 
