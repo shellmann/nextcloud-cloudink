@@ -60,11 +60,12 @@ import { useSettingsStore } from '../../stores/settings.js'
 import { useSummaryStore } from '../../stores/summary.js'
 import { formatDate } from '../../utils/dates.js'
 
-/** @param {{activities: number, templates: number}} counts new items */
-function listParts({ activities, templates }) {
+/** @param {{activities: number, templates: number, dailyQuestions: number}} counts new items */
+function listParts({ activities, templates, dailyQuestions }) {
 	return [
 		activities ? n('cloudink', '%n activity', '%n activities', activities) : '',
 		templates ? n('cloudink', '%n writing prompt', '%n writing prompts', templates) : '',
+		dailyQuestions ? n('cloudink', '%n question of the day', '%n questions of the day', dailyQuestions) : '',
 	].filter(Boolean)
 }
 
@@ -86,7 +87,7 @@ export default {
 		// An export without days can still bring activities and prompts
 		importable() {
 			const p = this.preview
-			return Boolean(p && (p.days || p.activities || p.templates))
+			return Boolean(p && (p.days || p.activities || p.templates || p.dailyQuestions))
 		},
 
 		newLists() {
@@ -127,7 +128,7 @@ export default {
 		async run() {
 			await this.send(this.mode, (result) => {
 				const parts = []
-				if (result.added || !(result.activities || result.templates)) {
+				if (result.added || !(result.activities || result.templates || result.dailyQuestions)) {
 					parts.push(n('cloudink', '%n day imported', '%n days imported', result.added))
 				}
 				if (result.appended) {

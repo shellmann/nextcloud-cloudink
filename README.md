@@ -23,7 +23,7 @@ One entry per day, mood from 1 to 5 with one word, a question of the day, writin
 of entries, a calendar with photos, a photo overview, search, "On this day",
 ["One day a year"](https://openlibrary.org/isbn/9781933372228) (after Christa Wolf), a mood curve
 and statistics, a daily reminder, export and import, a focus mode and settings. Also activities,
-your own writing prompts, photos and voice notes for a day,
+your own writing prompts and questions of the day, photos and voice notes for a day,
 [calendar](https://apps.nextcloud.com/apps/calendar) events and what you watched according to
 [MovieDB](https://apps.nextcloud.com/apps/moviedb), and, if you want, place, weather and a map.
 You write with the editor of Nextcloud Text (Markdown); without the Text app there is a plain text
@@ -160,7 +160,7 @@ There is deliberately no link to a single day in Memories: `#day/…` mostly did
 ## Export and import
 
 "Download as Markdown (ZIP)" gives one file per day (`2026/2026-12-21.md`; date, mood, activities,
-place and weather in the header) and a `settings.json` with activities and your own writing prompts.
+place and weather in the header) and a `settings.json` with activities, your own writing prompts and your own questions of the day.
 Attachments are not included, they already are files in your Nextcloud. For a PDF use the print
 dialog of the browser.
 

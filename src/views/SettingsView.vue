@@ -65,10 +65,17 @@
 		</section>
 
 		<section class="settings__card">
-			<h3 class="settings__subtitle">
-				{{ t('cloudink', 'Your writing prompts') }}
+			<h3 ref="prompts" class="settings__subtitle" tabindex="-1">
+				{{ t('cloudink', 'Templates') }}
 			</h3>
 			<TemplatesCard />
+		</section>
+
+		<section class="settings__card">
+			<h3 class="settings__subtitle">
+				{{ t('cloudink', 'Question of the day') }}
+			</h3>
+			<QuestionsCard />
 		</section>
 
 		<section class="settings__card">
@@ -333,6 +340,7 @@ import PrintSheet from '../components/PrintSheet.vue'
 import AboutCard from '../components/settings/AboutCard.vue'
 import ActivitiesCard from '../components/settings/ActivitiesCard.vue'
 import ImportCard from '../components/settings/ImportCard.vue'
+import QuestionsCard from '../components/settings/QuestionsCard.vue'
 import TemplatesCard from '../components/settings/TemplatesCard.vue'
 import { exportZipUrl, fetchAllEntries } from '../api.js'
 import { useSettingsStore } from '../stores/settings.js'
@@ -342,7 +350,7 @@ import { services } from '../utils/services.js'
 
 export default {
 	name: 'SettingsView',
-	components: { AboutCard, ActivitiesCard, ExternalLink, ImportCard, NcCheckboxRadioSwitch, PrintSheet, TemplatesCard },
+	components: { AboutCard, ActivitiesCard, ExternalLink, ImportCard, NcCheckboxRadioSwitch, PrintSheet, QuestionsCard, TemplatesCard },
 
 	data() {
 		return {
@@ -404,6 +412,11 @@ export default {
 		if (this.$route.hash === '#anniversary') {
 			this.$refs.anniversary.scrollIntoView({ block: 'center' })
 			this.$refs.anniversaryDay.focus({ preventScroll: true })
+		}
+		// Linked from the templates of the Today page
+		if (this.$route.hash === '#prompts') {
+			this.$refs.prompts.scrollIntoView({ block: 'center' })
+			this.$refs.prompts.focus({ preventScroll: true })
 		}
 	},
 

@@ -77,6 +77,97 @@ export function ownTemplates(own) {
 }
 
 /**
+ * The settings keep the user's own templates and, under the id of a built-in
+ * one, what was changed about it: an empty title or no questions stand for the
+ * app's own texts, which then follow the language.
+ *
+ * @param {object[]} stored templates of the settings
+ * @return {Array<{id: string, label: string, questions: string[], builtIn: boolean, hidden: boolean}>}
+ * the built-in ones first, removed ones included
+ */
+export function allTemplates(stored) {
+	const changes = new Map(stored.map((template) => [template.id, template]))
+	const builtIn = writingTemplates().map((template) => {
+		const change = changes.get(template.id)
+		return {
+			id: template.id,
+			label: change?.title || template.label,
+			questions: change?.questions.length ? change.questions : template.questions,
+			builtIn: true,
+			hidden: Boolean(change?.hidden),
+		}
+	})
+	const ids = new Set(builtIn.map((template) => template.id))
+	const own = ownTemplates(stored.filter((template) => !ids.has(template.id)))
+	return [...builtIn, ...own.map((template) => ({ ...template, builtIn: false, hidden: false }))]
+}
+
+const builtInTemplate = (id) => writingTemplates().find((template) => template.id === id)
+
+const sameLines = (a, b) => a.length === b.length && a.every((line, i) => line === b[i])
+
+/**
+ * @param {object[]} stored templates of the settings
+ * @param {string} id of one of them, or of a new one
+ * @param {object|null} template to put where it was, or at the end; null takes it out
+ * @return {object[]} the templates afterwards
+ */
+function replaced(stored, id, template) {
+	if (!template) {
+		return stored.filter((t) => t.id !== id)
+	}
+	return stored.some((t) => t.id === id)
+		? stored.map((t) => (t.id === id ? template : t))
+		: [...stored, template]
+}
+
+// Nothing to keep for a built-in one that is as it came and in use
+const asStored = (change) => (change.title || change.questions.length || change.hidden ? change : null)
+
+/**
+ * @param {object[]} stored templates of the settings
+ * @param {{id: string, title: string, questions: string[]}} template as edited
+ * @return {object[]} the templates with it
+ */
+export function withTemplate(stored, { id, title, questions }) {
+	const original = builtInTemplate(id)
+	if (!original) {
+		return replaced(stored, id, { id, title, questions })
+	}
+	return replaced(stored, id, asStored({
+		id,
+		title: title === original.label ? '' : title,
+		questions: sameLines(questions, original.questions) ? [] : questions,
+		hidden: false,
+	}))
+}
+
+/**
+ * An own template is gone, a built-in one is hidden and keeps its changes.
+ *
+ * @param {object[]} stored templates of the settings
+ * @param {string} id of the template
+ * @return {object[]} the templates without it
+ */
+export function withoutTemplate(stored, id) {
+	if (!builtInTemplate(id)) {
+		return replaced(stored, id, null)
+	}
+	const change = stored.find((t) => t.id === id) ?? { id, title: '', questions: [] }
+	return replaced(stored, id, { ...change, hidden: true })
+}
+
+/**
+ * @param {object[]} stored templates of the settings
+ * @param {string} id of a removed built-in template
+ * @return {object[]} the templates with it in use again
+ */
+export function restoredTemplate(stored, id) {
+	const change = stored.find((t) => t.id === id)
+	return change ? replaced(stored, id, asStored({ ...change, hidden: false })) : stored
+}
+
+/**
  * A list item with text from elsewhere (event or film title), which must not
  * turn into formatting, links or pictures.
  *

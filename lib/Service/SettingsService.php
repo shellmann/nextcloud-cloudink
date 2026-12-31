@@ -60,6 +60,7 @@ class SettingsService {
 			'formerAttachmentFolders' => $this->config->getValueArray($userId, Application::APP_ID, 'attachment_former'),
 			'activities' => $this->config->getValueArray($userId, Application::APP_ID, 'activities', Lists::defaultActivities()),
 			'templates' => $this->config->getValueArray($userId, Application::APP_ID, 'templates'),
+			'dailyQuestions' => $this->config->getValueArray($userId, Application::APP_ID, 'daily_questions'),
 			'movieDbAvailable' => $this->movieDbAvailable($userId),
 			'calendarAvailable' => $this->appAvailable($userId, 'calendar'),
 			'memoriesAvailable' => $this->appAvailable($userId, 'memories'),
@@ -126,19 +127,19 @@ class SettingsService {
 	}
 
 	/**
-	 * Add the imported activities and templates that are not there yet. What is
+	 * Add the imported activities and prompts that are not there yet. What is
 	 * there is not touched, also when it arrived a moment ago: the list is read
 	 * and written without another save in between.
 	 *
 	 * @param array<string, mixed> $imported
-	 * @return array{activities: int, templates: int} how many were new
+	 * @return array{activities: int, templates: int, dailyQuestions: int} how many were new
 	 */
 	public function addToLists(string $userId, array $imported): array {
 		return $this->locked($userId, function () use ($userId, $imported) {
 			$added = [];
 			foreach (Lists::withImported($this->get($userId), $imported) as $key => $new) {
 				if ($new['added'] > 0) {
-					$this->config->setValueArray($userId, Application::APP_ID, $key, $new['list']);
+					$this->config->setValueArray($userId, Application::APP_ID, self::configKey($key), $new['list']);
 				}
 				$added[$key] = $new['added'];
 			}
@@ -209,6 +210,10 @@ class SettingsService {
 				$list = $check(Lists::merge($check($change['base'][$key]), $before[$key], $list));
 			}
 			$arrays[$key] = $list;
+		}
+		// Saved as a whole: it is edited as one text
+		if (isset($change['dailyQuestions'])) {
+			$arrays['daily_questions'] = Lists::dailyQuestions($change['dailyQuestions']);
 		}
 
 		foreach ($strings as $key => $value) {

@@ -398,11 +398,23 @@ check('an edit elsewhere survives a removal here', Lists::merge($start, [$item('
 check('different fields of one item are both kept', Lists::merge([['id' => 'a', 'name' => '', 'hidden' => false]], [['id' => 'a', 'name' => 'Run', 'hidden' => false]], [['id' => 'a', 'name' => '', 'hidden' => true]]) === [['id' => 'a', 'name' => 'Run', 'hidden' => true]]);
 check('saving twice adds nothing twice', Lists::merge($start, [...$start, $item('d', 'mine')], [...$start, $item('d', 'mine')]) === [...$start, $item('d', 'mine')]);
 
-$none = ['activities' => [], 'templates' => []];
+$none = ['activities' => [], 'templates' => [], 'dailyQuestions' => []];
 $prompt = static fn (string $title) => ['id' => 't', 'title' => $title, 'questions' => ['?']];
 $first = Lists::withImported($none, ['templates' => [$prompt('first')]]);
 $second = Lists::withImported(['templates' => $first['templates']['list']] + $none, ['templates' => [$prompt('second')]]);
 check('a second import never writes over what the first brought', $first['templates']['added'] === 1 && $second['templates']['added'] === 0 && $second['templates']['list'] === [$prompt('first')]);
+
+$week = ['id' => 'week', 'title' => '', 'questions' => [], 'hidden' => true];
+check('a built-in prompt may keep its texts and be hidden', Lists::templates([$week]) === [$week] && Lists::templates([$prompt('x')]) === [$prompt('x')]);
+check('an own prompt still needs a title and a question', throws(fn () => Lists::templates([['id' => 't', 'title' => '', 'questions' => ['?']]])) && throws(fn () => Lists::templates([['id' => 't', 'title' => 'T', 'questions' => []]])));
+$full = array_map(static fn (int $i) => ['id' => "t$i", 'title' => 'T', 'questions' => ['?']], range(1, Lists::MAX_TEMPLATES));
+check('changed built-in prompts do not take the place of own ones', count(Lists::templates([...$full, $week])) === Lists::MAX_TEMPLATES + 1 && throws(fn () => Lists::templates([...$full, $prompt('one more')])));
+$imported = Lists::withImported(['templates' => $full] + $none, ['templates' => [$prompt('one more'), $week]]);
+check('an import never goes beyond the limit of own prompts', $imported['templates']['added'] === 1 && !throws(fn () => Lists::templates($imported['templates']['list'])));
+check('questions of the day are cleaned and limited', Lists::dailyQuestions(['**Why?**', ' ', 'How?']) === ['Why?', 'How?'] && Lists::dailyQuestions([]) === [] && throws(fn () => Lists::dailyQuestions('x')) && throws(fn () => Lists::dailyQuestions(array_fill(0, 101, '?'))));
+$taken = Lists::withImported($none, ['dailyQuestions' => ['Why?']]);
+$kept = Lists::withImported(['dailyQuestions' => ['Mine?']] + $none, ['dailyQuestions' => ['Why?']]);
+check('imported questions of the day never replace own ones', $taken['dailyQuestions'] === ['list' => ['Why?'], 'added' => 1] && $kept['dailyQuestions'] === ['list' => ['Mine?'], 'added' => 0]);
 
 echo $failures === 0 ? "All checks passed\n" : "$failures check(s) failed\n";
 exit($failures === 0 ? 0 : 1);

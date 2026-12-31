@@ -17,6 +17,7 @@ const DEFAULTS = {
 	formerAttachmentFolders: [],
 	activities: [],
 	templates: [],
+	dailyQuestions: [],
 	askActivities: true,
 	events: true,
 	movies: true,
