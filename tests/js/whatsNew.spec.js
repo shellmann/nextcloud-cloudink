@@ -55,11 +55,19 @@ describe('the dialog', () => {
 		expect(versions(store.notes)).toEqual(['0.3.0'])
 		const t = (app, text, values = {}) => text.replace(/\{(\w+)\}/g, (all, key) => values[key] ?? all)
 		const dialog = mount(WhatsNewDialog, {
+			attachTo: document.body,
 			global: {
 				mocks: { t },
-				stubs: { NcDialog: { template: '<div><slot /><slot name="actions" /></div>' }, NcButton: { template: '<button><slot /></button>' } },
+				stubs: { NcDialog: { template: '<div role="dialog"><slot /><slot name="actions" /></div>' }, NcButton: { template: '<button><slot /></button>' } },
 			},
 		})
+		// The dialog focuses its first link: passed on, so that Enter closes it.
+		// Who goes to the link afterwards stays there
+		const link = dialog.find('a').element
+		link.focus()
+		expect(document.activeElement).toBe(dialog.find('button').element)
+		link.focus()
+		expect(document.activeElement).toBe(link)
 		expect(dialog.text()).toContain('Version 0.3.0')
 		expect(dialog.find('a[href="https://apps.nextcloud.com/apps/cloudink"]').text()).toContain('Rate it')
 

@@ -25,7 +25,7 @@
 			</ExternalLink>
 		</p>
 		<template #actions>
-			<NcButton variant="primary" @click="store.close()">
+			<NcButton ref="gotIt" variant="primary" @click="store.close()">
 				{{ t('cloudink', 'Got it') }}
 			</NcButton>
 		</template>
@@ -50,6 +50,26 @@ export default {
 	computed: {
 		store() {
 			return useWhatsNewStore()
+		},
+	},
+
+	// The dialog gives the focus to what comes first in it, the link to the app
+	// store: Enter has to close it instead, so the focus is passed on, once
+	mounted() {
+		document.addEventListener('focusin', this.onFirstFocus)
+	},
+
+	beforeUnmount() {
+		document.removeEventListener('focusin', this.onFirstFocus)
+	},
+
+	methods: {
+		onFirstFocus({ target }) {
+			const button = this.$refs.gotIt?.$el
+			if (button && target.closest('[role="dialog"]')?.contains(button)) {
+				document.removeEventListener('focusin', this.onFirstFocus)
+				button.focus()
+			}
 		},
 	},
 }
