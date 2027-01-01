@@ -32,13 +32,26 @@ class WhatsNewService {
 		$current = $this->appManager->getAppVersion(Application::APP_ID);
 		$lastSeen = $this->config->getValueString($userId, Application::APP_ID, self::KEY);
 		if ($lastSeen === '') {
-			// Decided once, at the first visit: for somebody new nothing is news
+			$lastSeen = $this->firstVisit($userId, $current);
+		}
+		return ['current' => $current, 'lastSeen' => $lastSeen];
+	}
+
+	/** Decided once, at the first visit: for somebody new nothing is news */
+	private function firstVisit(string $userId, string $current): string {
+		return $this->lock->run($userId, function () use ($userId, $current): string {
+			// Another first visit, or its dialog, may have written meanwhile
+			$this->config->clearCache($userId);
+			$stored = $this->config->getValueString($userId, Application::APP_ID, self::KEY);
+			if ($stored !== '') {
+				return $stored;
+			}
 			$used = $this->config->getValueBool($userId, Application::APP_ID, 'tour_seen')
 				|| $this->entries->countByUser($userId) > 0;
 			$lastSeen = $used ? self::BASELINE : $current;
 			$this->config->setValueString($userId, Application::APP_ID, self::KEY, $lastSeen);
-		}
-		return ['current' => $current, 'lastSeen' => $lastSeen];
+			return $lastSeen;
+		});
 	}
 
 	/** The notes up to `$version`, the one the page showed, were read */

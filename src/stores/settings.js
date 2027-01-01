@@ -106,10 +106,13 @@ export const useSettingsStore = defineStore('settings', {
 				let refused = false
 				try {
 					const saved = await saveSettings(lists.length ? { ...payload, base } : payload)
-					// Right after an update by hand the old PHP may still run: it
-					// answers without having heard of a new setting
-					if (saved && keys.some((key) => !(key in saved))) {
-						throw new Error('the server does not know this setting yet')
+					// Right after an update by hand the old PHP may still run. It
+					// answers without having heard of a new setting, and drops
+					// what is new about templates: a server that does not know
+					// the questions of the day is that old
+					if (saved && (keys.some((key) => !(key in saved))
+						|| (keys.includes('templates') && !('dailyQuestions' in saved)))) {
+						throw new Error('the server is older than this page')
 					}
 					refused = payload.map === true && saved?.map === false && saved.mapServices !== payload.mapServices
 					for (const key of keys) {

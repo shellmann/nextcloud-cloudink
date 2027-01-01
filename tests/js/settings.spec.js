@@ -73,6 +73,21 @@ describe('saving settings', () => {
 		expect(store.saveState).toBe('saved')
 	})
 
+	it('does not say saved when an older server drops part of a template', async () => {
+		// 0.2.0 takes templates, but knows neither "hidden" nor the questions
+		const removed = { id: 'five-minutes', title: 'Short', questions: ['Why?'], hidden: true }
+		saveSettings.mockResolvedValue({ templates: [{ id: 'five-minutes', title: 'Short', questions: ['Why?'] }] })
+		const store = useSettingsStore()
+		await store.update({ templates: [removed] })
+		expect(store.saveState).toBe('error')
+		expect(showSuccess).not.toHaveBeenCalled()
+		expect(store.templates).toEqual([removed])
+
+		saveSettings.mockResolvedValue({ templates: [removed], dailyQuestions: [] })
+		await store.update({ templates: [removed] })
+		expect(store.saveState).toBe('saved')
+	})
+
 	it('switches weather and map off with the places', async () => {
 		const store = useSettingsStore()
 		await store.update({ places: false })
@@ -169,7 +184,8 @@ describe('saving settings', () => {
 		for (const [key, value] of Object.entries(change)) {
 			server[key] = base?.[key] ? mergeList(base[key], server[key] ?? [], value) : value
 		}
-		return { ...server }
+		// The server answers with all its settings
+		return { dailyQuestions: [], ...server }
 	}
 
 	// The first save waits until it is let go

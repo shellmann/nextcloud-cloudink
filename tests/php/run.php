@@ -30,6 +30,8 @@ require __DIR__ . '/../../lib/Db/UserLock.php';
 require __DIR__ . '/../../lib/Service/WrongPinException.php';
 require __DIR__ . '/../../lib/Service/LockService.php';
 require __DIR__ . '/../../lib/Service/ProtectionService.php';
+require __DIR__ . '/../../lib/Db/EntryMapper.php';
+require __DIR__ . '/../../lib/Service/WhatsNewService.php';
 require __DIR__ . '/fakes.php';
 
 use OCA\Cloudink\Db\Entry;
@@ -45,6 +47,7 @@ use OCA\Cloudink\Service\InvalidInputException;
 use OCA\Cloudink\Service\JournalService;
 use OCA\Cloudink\Service\LockService;
 use OCA\Cloudink\Service\ProtectionService;
+use OCA\Cloudink\Service\WhatsNewService;
 use OCA\Cloudink\Service\WrongPinException;
 use OCA\Cloudink\Service\PlaceNameService;
 use OCA\Cloudink\Service\ReceivedRecordings;
@@ -435,6 +438,20 @@ check('texts of the user stay, and an import twice adds nothing', $again['templa
 
 $zero = Lists::withImported(['templates' => [$five('0', [])]] + $none, ['templates' => [$five('Other', ['Why?'])]]);
 check('a title "0" is one and stays', $zero['templates']['list'] === [$five('0', ['Why?'])]);
+
+// "What's new"
+$config = new FakeUserConfig();
+$slow = new BeatenLock();
+$news = new WhatsNewService($config, new FakeApps('0.3.0'), new FakeEntries(3), $slow);
+$newcomer = new WhatsNewService($config, new FakeApps('0.3.0'), new FakeEntries(0), new FakeLock());
+check('who used Cloudink before starts from 0.2.0, somebody new from now', $news->state('anna')['lastSeen'] === '0.2.0' && $newcomer->state('ben')['lastSeen'] === '0.3.0');
+$news->seen('anna', '0.3.0');
+$news->seen('anna', '0.2.0');
+check('what was read stays read', $news->state('anna')['lastSeen'] === '0.3.0');
+$slow->first = static function () use ($config): void {
+	$config->values['cleo']['last_seen_version'] = '0.3.0';
+};
+check('a first visit does not take back what another one read meanwhile', $news->state('cleo')['lastSeen'] === '0.3.0' && $config->values['cleo']['last_seen_version'] === '0.3.0');
 
 echo $failures === 0 ? "All checks passed\n" : "$failures check(s) failed\n";
 exit($failures === 0 ? 0 : 1);
