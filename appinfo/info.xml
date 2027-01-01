@@ -17,7 +17,7 @@ A calm, cheerful place to write a few lines every day.
 - **Also on this day**: your [calendar](https://apps.nextcloud.com/apps/calendar) events and, with the [MovieDB app](https://apps.nextcloud.com/apps/moviedb), what you watched.
   In subscribed calendars and calendars of other servers, a time stored without a time zone is read as UTC
 - **Place, weather and map**: optional, switched off at first
-- **Your own writing prompts**
+- **Writing prompts**: a question of the day and templates, which you can change or replace with your own
 - **On this day**: see what you wrote on the same day in earlier years, with your photos from a folder you choose
   or from the [Memories app](https://apps.nextcloud.com/apps/memories); photos taken on a day show next to it
 - **Calendar**: every day you wrote, colored by your mood
@@ -54,7 +54,7 @@ Ein ruhiger, heller Ort für ein paar Zeilen am Tag.
 - **Außerdem an diesem Tag**: deine [Kalendertermine](https://apps.nextcloud.com/apps/calendar) und, mit der [MovieDB-App](https://apps.nextcloud.com/apps/moviedb), was du gesehen hast.
   In abonnierten Kalendern und Kalendern anderer Server wird eine Uhrzeit ohne Zeitzone als UTC gelesen
 - **Ort, Wetter und Karte**: auf Wunsch, anfangs ausgeschaltet
-- **Eigene Schreibimpulse**
+- **Schreibimpulse**: eine Frage des Tages und Vorlagen, die du ändern oder durch eigene ersetzen kannst
 - **An diesem Tag**: Was du am selben Tag in früheren Jahren geschrieben hast, mit Fotos aus einem Ordner deiner Wahl
   oder aus der [Memories-App](https://apps.nextcloud.com/apps/memories); Fotos eines Tages stehen direkt beim Tag
 - **Kalender**: jeder Schreibtag in der Farbe deiner Stimmung
@@ -80,7 +80,7 @@ Ein ruhiger, heller Ort für ein paar Zeilen am Tag.
   (vom Browser geladen), und dein Server fragt dort nach Ortsteil oder Dorf und danach, wo ein eingetippter
   Ort liegt. Die Administration kann für die Karte andere Dienste angeben
     ]]></description>
-    <version>0.2.0</version>
+    <version>0.3.0</version>
     <licence>AGPL-3.0-or-later</licence>
     <author>shellmann</author>
     <namespace>Cloudink</namespace>

@@ -21,7 +21,7 @@ Außerdem: [Ein Tag im Jahr](screenshots/one-day-a-year.png) und [die Einführun
 
 Ein Eintrag pro Tag, Stimmung 1–5 mit einem Wort, Frage des Tages, Vorlagen, Eintragsliste, Kalender mit Fotos, Fotoübersicht, Suche, „An diesem Tag“, [„Ein Tag im Jahr“](https://www.suhrkamp.de/buch/christa-wolf-ein-tag-im-jahr-t-9783518460078) (nach Christa Wolf), Stimmungskurve und Statistik, tägliche
 Erinnerung, Fotos, Export und Import, Fokusmodus und Einstellungen. Dazu Aktivitäten, eigene
-Vorlagen, Fotos und Sprachnotizen am Tag, [Kalender](https://apps.nextcloud.com/apps/calendar)termine und Gesehenes aus [MovieDB](https://apps.nextcloud.com/apps/moviedb) sowie (auf
+Vorlagen und Fragen des Tages, Fotos und Sprachnotizen am Tag, [Kalender](https://apps.nextcloud.com/apps/calendar)termine und Gesehenes aus [MovieDB](https://apps.nextcloud.com/apps/moviedb) sowie (auf
 Wunsch) Ort, Wetter und Karte.
 Geschrieben wird mit dem Editor von Nextcloud Text (Markdown); ohne die Text-App gibt es ein
 einfaches Textfeld. Link-Vorschauen holt Nextcloud bei Bedarf von der verlinkten Seite.
@@ -73,12 +73,15 @@ Nextcloud-Einstellungen unter „Persönliche Einstellungen“. „Sprache“ be
 „Regionale Einstellungen“ die Datumsformate, Zahlen und den ersten Wochentag. Wer eine andere
 Sprache eingestellt hat, sieht Englisch oder, wenn der Browser Deutsch wünscht, Deutsch.
 Auch „Deutsch (Förmlich: Sie)“ zeigt Deutsch, allerdings per Du. Selbst geschriebene Vorlagen,
-Aktivitäten und Einträge bleiben, wie sie sind.
+Fragen, Aktivitäten und Einträge bleiben, wie sie sind.
 
 ## Installieren
 
-Cloudink ist noch nicht im Nextcloud-App-Store. Aus dem Quelltext braucht es Nextcloud 35,
-PHP 8.3 oder neuer und Node.js 26 zum Bauen.
+Cloudink ist im [Nextcloud App Store](https://apps.nextcloud.com/apps/cloudink): in Nextcloud
+**Apps** öffnen und danach suchen, oder `occ app:install cloudink`. Nötig sind Nextcloud 35 und
+PHP 8.3 oder neuer.
+
+Wer stattdessen aus dem Quelltext installiert, braucht zum Bauen außerdem Node.js 26.
 
 ```bash
 git clone https://github.com/shellmann/nextcloud-cloudink.git cloudink   # im Apps-Verzeichnis
@@ -88,6 +91,10 @@ npm run build           # Übersetzungen + Bundle nach js/
 ```
 
 Danach die App einschalten: `occ app:enable cloudink`.
+
+Nach einem Update von Hand `occ upgrade` ausführen und dann PHP oder den Webserver neu starten (bei
+Docker: den Container). Bis dahin läuft womöglich noch der alte Code, und neue Adressen antworten
+mit 404.
 
 ## Entwickeln
 
@@ -100,7 +107,6 @@ Routen PHP neu starten, sonst antwortet Nextcloud mit 404. Nach Frontend-Änderu
 Ein Hintergrundjob (`ReminderJob`) schickt die tägliche Benachrichtigung. Er braucht auf dem Server
 den System-Cron (alle 5 Minuten); im Modus „AJAX“ kommt sie nur, wenn jemand Nextcloud benutzt.
 Zum Testen: `occ background-job:list`, dann `occ background-job:execute <id> --force-execute`.
-Nach einem Versionswechsel `occ upgrade`.
 
 ## Fotos
 
@@ -138,8 +144,8 @@ nicht zum Tag. Verlinkt ist Memories' Seite „An diesem Tag“.
 ## Export und Import
 
 „Als Markdown herunterladen“ liefert ein ZIP mit einer Datei je Tag (`2026/2026-12-21.md`; Datum,
-Stimmung, Aktivitäten, Ort und Wetter im Kopf) und einer `settings.json` mit Aktivitäten und eigenen
-Vorlagen. Anhänge sind nicht dabei, sie liegen schon als Dateien in der Nextcloud. Ein PDF entsteht
+Stimmung, Aktivitäten, Ort und Wetter im Kopf) und einer `settings.json` mit Aktivitäten, eigenen
+Vorlagen und eigenen Fragen des Tages. Anhänge sind nicht dabei, sie liegen schon als Dateien in der Nextcloud. Ein PDF entsteht
 über den Druckdialog des Browsers.
 
 Der Import liest dieselbe ZIP-Datei (auch Markdown-Dateien ohne Kopf, wenn sie wie das Datum heißen;

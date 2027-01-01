@@ -87,6 +87,9 @@ body[data-themes*='dark'] .cloudink-dialog {
 
 .cloudink .lb-pill {
 	display: inline-flex;
+	// A long name of somebody's own stays inside, also one without spaces
+	max-width: 100%;
+	overflow-wrap: anywhere;
 	margin: 0;
 	box-shadow: none;
 	background-color: var(--j-accent-soft);

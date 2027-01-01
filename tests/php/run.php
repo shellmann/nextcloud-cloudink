@@ -30,6 +30,8 @@ require __DIR__ . '/../../lib/Db/UserLock.php';
 require __DIR__ . '/../../lib/Service/WrongPinException.php';
 require __DIR__ . '/../../lib/Service/LockService.php';
 require __DIR__ . '/../../lib/Service/ProtectionService.php';
+require __DIR__ . '/../../lib/Db/EntryMapper.php';
+require __DIR__ . '/../../lib/Service/WhatsNewService.php';
 require __DIR__ . '/fakes.php';
 
 use OCA\Cloudink\Db\Entry;
@@ -45,6 +47,7 @@ use OCA\Cloudink\Service\InvalidInputException;
 use OCA\Cloudink\Service\JournalService;
 use OCA\Cloudink\Service\LockService;
 use OCA\Cloudink\Service\ProtectionService;
+use OCA\Cloudink\Service\WhatsNewService;
 use OCA\Cloudink\Service\WrongPinException;
 use OCA\Cloudink\Service\PlaceNameService;
 use OCA\Cloudink\Service\ReceivedRecordings;
@@ -398,11 +401,57 @@ check('an edit elsewhere survives a removal here', Lists::merge($start, [$item('
 check('different fields of one item are both kept', Lists::merge([['id' => 'a', 'name' => '', 'hidden' => false]], [['id' => 'a', 'name' => 'Run', 'hidden' => false]], [['id' => 'a', 'name' => '', 'hidden' => true]]) === [['id' => 'a', 'name' => 'Run', 'hidden' => true]]);
 check('saving twice adds nothing twice', Lists::merge($start, [...$start, $item('d', 'mine')], [...$start, $item('d', 'mine')]) === [...$start, $item('d', 'mine')]);
 
-$none = ['activities' => [], 'templates' => []];
+$none = ['activities' => [], 'templates' => [], 'dailyQuestions' => []];
 $prompt = static fn (string $title) => ['id' => 't', 'title' => $title, 'questions' => ['?']];
 $first = Lists::withImported($none, ['templates' => [$prompt('first')]]);
 $second = Lists::withImported(['templates' => $first['templates']['list']] + $none, ['templates' => [$prompt('second')]]);
 check('a second import never writes over what the first brought', $first['templates']['added'] === 1 && $second['templates']['added'] === 0 && $second['templates']['list'] === [$prompt('first')]);
+
+$week = ['id' => 'week', 'title' => '', 'questions' => [], 'hidden' => true];
+check('a built-in prompt may keep its texts and be hidden', Lists::templates([$week]) === [$week] && Lists::templates([$prompt('x')]) === [$prompt('x')]);
+check('an own prompt still needs a title and a question', throws(fn () => Lists::templates([['id' => 't', 'title' => '', 'questions' => ['?']]])) && throws(fn () => Lists::templates([['id' => 't', 'title' => 'T', 'questions' => []]])));
+$full = array_map(static fn (int $i) => ['id' => "t$i", 'title' => 'T', 'questions' => ['?']], range(1, Lists::MAX_TEMPLATES));
+check('changed built-in prompts do not take the place of own ones', count(Lists::templates([...$full, $week])) === Lists::MAX_TEMPLATES + 1 && throws(fn () => Lists::templates([...$full, $prompt('one more')])));
+$imported = Lists::withImported(['templates' => $full] + $none, ['templates' => [$prompt('one more'), ['questions' => ['?'], 'hidden' => false] + $week]]);
+check('an import never goes beyond the limit of own prompts', $imported['templates']['added'] === 0 && $imported['templates']['completed'] === 1 && !throws(fn () => Lists::templates($imported['templates']['list'])));
+check('questions of the day are cleaned and limited', Lists::dailyQuestions(['**Why?**', ' ', 'How?']) === ['Why?', 'How?'] && Lists::dailyQuestions([]) === [] && throws(fn () => Lists::dailyQuestions('x')) && throws(fn () => Lists::dailyQuestions(array_fill(0, 101, '?'))));
+$taken = Lists::withImported($none, ['dailyQuestions' => ['Why?']]);
+$kept = Lists::withImported(['dailyQuestions' => ['Mine?']] + $none, ['dailyQuestions' => ['Why?']]);
+check('imported questions of the day never replace own ones', $taken['dailyQuestions'] === ['list' => ['Why?'], 'added' => 1] && $kept['dailyQuestions'] === ['list' => ['Mine?'], 'added' => 0]);
+
+$five = static fn (string $title, array $questions, bool $hidden = false) => ['id' => 'five-minutes', 'title' => $title, 'questions' => $questions, 'hidden' => $hidden];
+check('two first changes of a built-in prompt keep both fields', Lists::mergeTemplates([], [$five('Short', [])], [$five('', ['Why?'])]) === [$five('Short', ['Why?'])]);
+check('taking one change back keeps the other made elsewhere', Lists::mergeTemplates([$five('', ['Why?'])], [$five('Short', ['Why?'])], []) === [$five('Short', [])]);
+check('a built-in prompt as it came is not stored by a merge', Lists::mergeTemplates([$five('Short', [])], [$five('Short', [])], []) === [] && Lists::mergeTemplates([], [], [$prompt('own')]) === [$prompt('own')]);
+$removed = Lists::withImported($none, ['templates' => [$five('', [], true), $five('', [])]]);
+check('an import never removes a built-in prompt', $removed['templates'] === ['list' => [], 'added' => 0, 'completed' => 0]);
+$texts = Lists::withImported($none, ['templates' => [$five('Short', ['Why?'], true)]]);
+check('the texts of a removed built-in prompt come along, in use', $texts['templates'] === ['list' => [$five('Short', ['Why?'])], 'added' => 0, 'completed' => 1]);
+
+$gone = ['templates' => [$five('', [], true)]] + $none;
+$got = Lists::withImported($gone, ['templates' => [$five('Short', ['Why?'])]]);
+check('a removed built-in prompt gets imported texts and stays removed', $got['templates'] === ['list' => [$five('Short', ['Why?'], true)], 'added' => 0, 'completed' => 1]);
+$part = Lists::withImported(['templates' => [$five('Mine', [])]] + $none, ['templates' => [$five('Other', ['Why?'], true)]]);
+check('imported texts only take the place of the app\'s own', $part['templates'] === ['list' => [$five('Mine', ['Why?'])], 'added' => 0, 'completed' => 1]);
+$again = Lists::withImported(['templates' => $got['templates']['list']] + $none, ['templates' => [$five('Else', ['How?'])]]);
+check('texts of the user stay, and an import twice adds nothing', $again['templates'] === ['list' => $got['templates']['list'], 'added' => 0, 'completed' => 0]);
+
+$zero = Lists::withImported(['templates' => [$five('0', [])]] + $none, ['templates' => [$five('Other', ['Why?'])]]);
+check('a title "0" is one and stays', $zero['templates']['list'] === [$five('0', ['Why?'])]);
+
+// "What's new"
+$config = new FakeUserConfig();
+$slow = new BeatenLock();
+$news = new WhatsNewService($config, new FakeApps('0.3.0'), new FakeEntries(3), $slow);
+$newcomer = new WhatsNewService($config, new FakeApps('0.3.0'), new FakeEntries(0), new FakeLock());
+check('who used Cloudink before starts from 0.2.0, somebody new from now', $news->state('anna')['lastSeen'] === '0.2.0' && $newcomer->state('ben')['lastSeen'] === '0.3.0');
+$news->seen('anna', '0.3.0');
+$news->seen('anna', '0.2.0');
+check('what was read stays read', $news->state('anna')['lastSeen'] === '0.3.0');
+$slow->first = static function () use ($config): void {
+	$config->values['cleo']['last_seen_version'] = '0.3.0';
+};
+check('a first visit does not take back what another one read meanwhile', $news->state('cleo')['lastSeen'] === '0.3.0' && $config->values['cleo']['last_seen_version'] === '0.3.0');
 
 echo $failures === 0 ? "All checks passed\n" : "$failures check(s) failed\n";
 exit($failures === 0 ? 0 : 1);

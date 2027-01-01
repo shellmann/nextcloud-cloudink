@@ -5,6 +5,9 @@
 namespace OCP\AppFramework\Db {
 	class Entity {
 	}
+
+	class QBMapper {
+	}
 }
 
 namespace OCP\AppFramework\Utility {
@@ -23,6 +26,12 @@ namespace OCP\Security {
 namespace OCP\Config {
 	interface IUserConfig {
 		public const FLAG_SENSITIVE = 1;
+	}
+}
+
+namespace OCP\App {
+	interface IAppManager {
+		public function getAppVersion(string $appId, bool $useCache = true): string;
 	}
 }
 

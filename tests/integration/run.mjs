@@ -422,6 +422,17 @@ async function welcomeTour(fresh, writer) {
 	check('but not again once it was closed', seen.status === 200 && (await pageState(fresh, 'tour')) === false, seen)
 	check('nor does who has written already', (await pageState(writer, 'tour')) === false)
 	check('the page knows the version of the app', /^\d+\.\d+\.\d+$/.test(await pageState(fresh, 'version')))
+
+	const news = await pageState(fresh, 'whatsNew')
+	check('nothing is news to somebody new', news.lastSeen === news.current, news)
+	const used = await pageState(writer, 'whatsNew')
+	check('who has used it before starts from the last release without the dialog', used.lastSeen === '0.2.0', used)
+	const read = await writer.call('/whats-new', { method: 'PUT', json: { version: used.current } })
+	check('what was read is remembered', read.status === 200 && (await pageState(writer, 'whatsNew')).lastSeen === used.current, read)
+	const late = await writer.call('/whats-new', { method: 'PUT', json: { version: '0.2.0' } })
+	check('a tab from before an update does not take that back', late.status === 200 && (await pageState(writer, 'whatsNew')).lastSeen === used.current, late)
+	const beyond = await writer.call('/whats-new', { method: 'PUT', json: { version: '99.0.0' } })
+	check('a version that is not installed cannot be marked as read', beyond.status === 400, beyond)
 }
 
 async function privacy(a) {

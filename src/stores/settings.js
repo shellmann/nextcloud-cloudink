@@ -5,6 +5,7 @@ import { defineStore } from 'pinia'
 import { fetchSettings, saveSettings } from '../api.js'
 import { mergeList } from '../utils/lists.js'
 import { services } from '../utils/services.js'
+import { mergeTemplates } from '../utils/templates.js'
 
 const DEFAULTS = {
 	reminder: false,
@@ -17,6 +18,7 @@ const DEFAULTS = {
 	formerAttachmentFolders: [],
 	activities: [],
 	templates: [],
+	dailyQuestions: [],
 	askActivities: true,
 	events: true,
 	movies: true,
@@ -104,6 +106,14 @@ export const useSettingsStore = defineStore('settings', {
 				let refused = false
 				try {
 					const saved = await saveSettings(lists.length ? { ...payload, base } : payload)
+					// Right after an update by hand the old PHP may still run. It
+					// answers without having heard of a new setting, and drops
+					// what is new about templates: a server that does not know
+					// the questions of the day is that old
+					if (saved && (keys.some((key) => !(key in saved))
+						|| (keys.includes('templates') && !('dailyQuestions' in saved)))) {
+						throw new Error('the server is older than this page')
+					}
 					refused = payload.map === true && saved?.map === false && saved.mapServices !== payload.mapServices
 					for (const key of keys) {
 						// The server's list may hold more, added by another tab or
@@ -226,7 +236,8 @@ export const useSettingsStore = defineStore('settings', {
 		fromServer(settings) {
 			for (const [key, value] of Object.entries(settings ?? {})) {
 				if (LISTS.includes(key)) {
-					this[key] = mergeList(this.server[key], value, this[key])
+					const merge = key === 'templates' ? mergeTemplates : mergeList
+					this[key] = merge(this.server[key], value, this[key])
 				} else if (JSON.stringify(this[key]) === JSON.stringify(this.server[key])) {
 					this[key] = value
 				}

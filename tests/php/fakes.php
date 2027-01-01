@@ -36,6 +36,10 @@ class FakeUserConfig implements OCP\Config\IUserConfig {
 		return true;
 	}
 
+	public function getValueBool(string $user, string $app, string $key, bool $default = false, bool $lazy = false): bool {
+		return $this->values[$user][$key] ?? $default;
+	}
+
 	public function getValueInt(string $user, string $app, string $key, int $default = 0, bool $lazy = false): int {
 		return $this->values[$user][$key] ?? $default;
 	}
@@ -58,6 +62,36 @@ class FakeLock extends OCA\Cloudink\Db\UserLock {
 	}
 
 	public function run(string $userId, \Closure $work): mixed {
+		return $work();
+	}
+}
+
+class FakeApps implements OCP\App\IAppManager {
+	public function __construct(private string $version) {
+	}
+
+	public function getAppVersion(string $appId, bool $useCache = true): string {
+		return $this->version;
+	}
+}
+
+class FakeEntries extends OCA\Cloudink\Db\EntryMapper {
+	public function __construct(private int $count) {
+	}
+
+	public function countByUser(string $userId): int {
+		return $this->count;
+	}
+}
+
+/** Lets another request finish while this one waits for the lock */
+class BeatenLock extends FakeLock {
+	public ?Closure $first = null;
+
+	public function run(string $userId, Closure $work): mixed {
+		$first = $this->first;
+		$this->first = null;
+		$first && $first();
 		return $work();
 	}
 }

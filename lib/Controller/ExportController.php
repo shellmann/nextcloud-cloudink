@@ -79,7 +79,11 @@ class ExportController extends Controller {
 		}
 		$settings = $this->settings->get($this->userId);
 		$zip->addFromString('settings.json', (string)json_encode(
-			['activities' => $settings['activities'], 'templates' => $settings['templates']],
+			[
+				'activities' => $settings['activities'],
+				'templates' => $settings['templates'],
+				'dailyQuestions' => $settings['dailyQuestions'],
+			],
 			JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES,
 		));
 		$zip->close();

@@ -186,9 +186,7 @@
 	"Save template": "Vorlage speichern",
 	"Cancel": "Abbrechen",
 	"New template": "Neue Vorlage",
-	"Your own writing prompts appear on the Today page next to the built-in ones.": "Deine eigenen Schreibimpulse stehen auf der Heute-Seite neben den eingebauten.",
 	"Activities": "Aktivitäten",
-	"Your writing prompts": "Eigene Vorlagen",
 	"Activity": "Aktivität",
 	"Difference": "Unterschied",
 	"Also on this day": "Außerdem an diesem Tag",
@@ -290,7 +288,7 @@
 		"%n Aktivität",
 		"%n Aktivitäten"
 	],
-	"_%n writing prompt_::_%n writing prompts_": [
+	"_%n own template_::_%n own templates_": [
 		"%n eigene Vorlage",
 		"%n eigene Vorlagen"
 	],
@@ -586,5 +584,38 @@
 	"On this page you also set a daily reminder and choose a folder for your photos.": "Auf dieser Seite stellst du auch eine tägliche Erinnerung ein und wählst einen Ordner für deine Fotos.",
 	"Further down on this page you can lock Cloudink with a PIN.": "Weiter unten auf dieser Seite kannst du Cloudink mit einer PIN sperren.",
 	"That is the tour": "Das war die Tour",
-	"You can start it again here, under Settings › About.": "Du kannst sie hier erneut starten, unter Einstellungen › Über Cloudink."
+	"You can start it again here, under Settings › About.": "Du kannst sie hier erneut starten, unter Einstellungen › Über Cloudink.",
+	"Edit templates and questions": "Vorlagen und Fragen bearbeiten",
+	"Question of the day": "Frage des Tages",
+	"Use the original text": "Ursprünglichen Text verwenden",
+	"These templates are offered on the Today page. The built-in ones follow the language of Nextcloud until you change them.": "Diese Vorlagen werden auf der Heute-Seite angeboten. Die mitgelieferten folgen der Sprache von Nextcloud, bis du sie änderst.",
+	"One of these questions is offered above the page of a day, another one the next day.": "Eine dieser Fragen steht über der Seite eines Tages, am nächsten Tag eine andere.",
+	"From 1 to {max} questions. Now: {count}": "1 bis {max} Fragen. Jetzt: {count}",
+	"Save questions": "Fragen speichern",
+	"Use the original questions": "Ursprüngliche Fragen verwenden",
+	"Edit questions": "Fragen bearbeiten",
+	"You use the questions of Cloudink. They follow the language of Nextcloud.": "Du verwendest die Fragen von Cloudink. Sie folgen der Sprache von Nextcloud.",
+	"_%n question of the day_::_%n questions of the day_": [
+		"%n Frage des Tages",
+		"%n Fragen des Tages"
+	],
+	"You use your own questions. They stay as you wrote them, and new questions of later versions of Cloudink are not added.": "Du verwendest eigene Fragen. Sie bleiben, wie du sie geschrieben hast; neue Fragen aus späteren Versionen von Cloudink kommen nicht dazu.",
+	"_Please change line {lines}: a question has at most {max} characters and no **, it is shown in bold anyway._::_Please change lines {lines}: a question has at most {max} characters and no **, it is shown in bold anyway._": [
+		"Bitte ändere Zeile {lines}: Eine Frage hat höchstens {max} Zeichen und kein **, sie wird ohnehin fett dargestellt.",
+		"Bitte ändere die Zeilen {lines}: Eine Frage hat höchstens {max} Zeichen und kein **, sie wird ohnehin fett dargestellt."
+	],
+	"_texts for %n built-in template_::_texts for %n built-in templates_": [
+		"Texte für %n mitgelieferte Vorlage",
+		"Texte für %n mitgelieferte Vorlagen"
+	],
+	"_%n template completed_::_%n templates completed_": [
+		"%n Vorlage ergänzt",
+		"%n Vorlagen ergänzt"
+	],
+	"What’s new in Cloudink": "Neu in Cloudink",
+	"Version {version}": "Version {version}",
+	"All changes on GitHub": "Alle Änderungen auf GitHub",
+	"Got it": "Verstanden",
+	"The built-in templates can be edited, removed and brought back, in Settings under “Templates”.": "Die mitgelieferten Vorlagen lassen sich bearbeiten, entfernen und zurückholen, in den Einstellungen unter „Vorlagen“.",
+	"You can replace the questions of the day with your own, in Settings under “Question of the day”.": "Du kannst die Fragen des Tages durch eigene ersetzen, in den Einstellungen unter „Frage des Tages“."
 }

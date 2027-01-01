@@ -45,10 +45,11 @@ export function questions() {
  *
  * @param {string} date 'YYYY-MM-DD'
  * @param {number} [skip] how often another one was asked for
+ * @param {string[]} [own] the user's questions, used instead of the app's
  * @return {string}
  */
-export function dailyQuestion(date, skip = 0) {
-	const list = questions()
+export function dailyQuestion(date, skip = 0, own = []) {
+	const list = own.length ? own : questions()
 	const day = Math.round(fromIso(date).getTime() / 86400000)
 	return list[(day + skip) % list.length]
 }

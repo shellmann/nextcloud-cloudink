@@ -60,11 +60,12 @@ import { useSettingsStore } from '../../stores/settings.js'
 import { useSummaryStore } from '../../stores/summary.js'
 import { formatDate } from '../../utils/dates.js'
 
-/** @param {{activities: number, templates: number}} counts new items */
-function listParts({ activities, templates }) {
+/** @param {{activities: number, templates: number, dailyQuestions: number}} counts new items */
+function listParts({ activities, templates, dailyQuestions }) {
 	return [
 		activities ? n('cloudink', '%n activity', '%n activities', activities) : '',
-		templates ? n('cloudink', '%n writing prompt', '%n writing prompts', templates) : '',
+		templates ? n('cloudink', '%n own template', '%n own templates', templates) : '',
+		dailyQuestions ? n('cloudink', '%n question of the day', '%n questions of the day', dailyQuestions) : '',
 	].filter(Boolean)
 }
 
@@ -86,11 +87,16 @@ export default {
 		// An export without days can still bring activities and prompts
 		importable() {
 			const p = this.preview
-			return Boolean(p && (p.days || p.activities || p.templates))
+			return Boolean(p && (p.days || p.activities || p.templates || p.completedTemplates || p.dailyQuestions))
 		},
 
 		newLists() {
 			const parts = listParts(this.preview)
+			// Built-in templates are there already, only their texts are new
+			const texts = this.preview.completedTemplates
+			if (texts) {
+				parts.push(n('cloudink', 'texts for %n built-in template', 'texts for %n built-in templates', texts))
+			}
 			return parts.length
 				? t('cloudink', 'New for you: {items}', { items: parts.join(', ') }, { escape: false })
 				: ''
@@ -127,7 +133,11 @@ export default {
 		async run() {
 			await this.send(this.mode, (result) => {
 				const parts = []
-				if (result.added || !(result.activities || result.templates)) {
+				const lists = listParts(result)
+				const completed = result.completedTemplates
+					? [n('cloudink', '%n template completed', '%n templates completed', result.completedTemplates)]
+					: []
+				if (result.added || !(lists.length || completed.length)) {
 					parts.push(n('cloudink', '%n day imported', '%n days imported', result.added))
 				}
 				if (result.appended) {
@@ -136,11 +146,11 @@ export default {
 				if (result.skipped) {
 					parts.push(n('cloudink', '%n day left as it was', '%n days left as they were', result.skipped))
 				}
-				const lists = listParts(result)
 				// With no days in front, the bare numbers would say nothing
-				this.message = parts.length
-					? [...parts, ...lists].join(', ')
-					: t('cloudink', 'Added: {items}', { items: lists.join(', ') }, { escape: false })
+				const added = parts.length || !lists.length
+					? lists
+					: [t('cloudink', 'Added: {items}', { items: lists.join(', ') }, { escape: false })]
+				this.message = [...parts, ...added, ...completed].join(', ')
 				this.problems = result.failed
 				this.preview = null
 				this.$refs.input.value = ''

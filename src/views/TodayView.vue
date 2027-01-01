@@ -131,6 +131,7 @@
 							{{ t('cloudink', 'Answer') }}
 						</button>
 						<button
+							v-if="settings.dailyQuestions.length !== 1"
 							type="button"
 							class="lb-icon-button today__small"
 							:aria-label="t('cloudink', 'Another question')"
@@ -160,6 +161,12 @@
 							@click="useTemplate(tpl)">
 							{{ tpl.label }}
 						</button>
+						<router-link
+							v-if="showTemplates"
+							class="today__edit"
+							:to="{ name: 'settings', hash: '#prompts' }">
+							{{ t('cloudink', 'Edit templates and questions') }}
+						</router-link>
 					</div>
 					<EntryEditor
 						v-if="!day.loading"
@@ -256,7 +263,7 @@ import { formatDate, partOfDay, todayIso } from '../utils/dates.js'
 import { DayEntry } from '../utils/dayEntry.js'
 import { moodByValue } from '../utils/mood.js'
 import { dailyQuestion } from '../utils/questions.js'
-import { appendLine, appendQuestions, oneDayTemplate, ownTemplates, writingTemplates } from '../utils/templates.js'
+import { allTemplates, appendLine, appendQuestions, oneDayTemplate } from '../utils/templates.js'
 
 const CLOCK_MS = 15000
 // Left alone this long, an open page moves on to the new day by itself
@@ -327,7 +334,7 @@ export default {
 		},
 
 		templates() {
-			const all = [...writingTemplates(), ...ownTemplates(this.settings.templates)]
+			const all = allTemplates(this.settings.templates).filter((tpl) => !tpl.hidden)
 			return this.isAnniversary ? [oneDayTemplate(), ...all] : all
 		},
 
@@ -344,7 +351,7 @@ export default {
 		},
 
 		question() {
-			return dailyQuestion(this.date, this.skipped)
+			return dailyQuestion(this.date, this.skipped, this.settings.dailyQuestions)
 		},
 
 		// On the day of the year its own questions are always offered
@@ -695,6 +702,16 @@ export default {
 	flex-wrap: wrap;
 	gap: 6px;
 	margin-bottom: 10px;
+}
+
+.today__edit {
+	/* As high as the templates next to it, to be hit as easily */
+	display: inline-flex;
+	align-items: center;
+	min-height: 30px;
+	margin-inline-start: 6px;
+	font-size: 13px;
+	text-decoration: underline;
 }
 
 .today__template {
