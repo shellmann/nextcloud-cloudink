@@ -182,6 +182,15 @@ npm run test:php        # PHP checks, no Nextcloud needed
 node tests/integration/run.mjs   # needs Docker: sets up an empty Nextcloud of its own on port 8082
 ```
 
+Before a release, check the signed archive itself, unpacked the way Nextcloud installs it:
+
+```bash
+node tests/integration/run.mjs --package cloudink-x.y.z.tar.gz
+```
+
+Build it with `tar --format=gnutar --uid 0 --gid 0 --uname root --gname root` (macOS tar), so that long
+file names survive and no local user name ends up in the archive.
+
 ## Structure
 
 - `lib/` – PHP: table `cloudink_entries`, `EntryService` (saving, streak, on this day), `PhotoService`,

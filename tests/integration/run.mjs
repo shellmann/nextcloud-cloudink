@@ -4,11 +4,13 @@
 // Run: node tests/integration/run.mjs
 // With --keep the instance stays, under a name and port of its own, so that no
 // later run removes it.
+// With --package <archive> it checks a release archive instead: unpacked as
+// Nextcloud does it, whole, signed, and without a user of the build machine.
 import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash, randomBytes, randomInt } from 'node:crypto'
 import { realpathSync } from 'node:fs'
 import { createServer } from 'node:net'
-import { join } from 'node:path'
+import { join, resolve as fullPath } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { calendarEvents, dayPhotos } from './sources.mjs'
 
@@ -16,6 +18,8 @@ import { calendarEvents, dayPhotos } from './sources.mjs'
 const ROOT = realpathSync.native(fileURLToPath(new URL('../..', import.meta.url)))
 const FILE = join(ROOT, 'tests/integration/docker-compose.yml')
 const KEEP = process.argv.includes('--keep')
+const at = process.argv.indexOf('--package')
+const PACKAGE = at === -1 ? null : fullPath(process.argv[at + 1] ?? '')
 // Its own name keeps containers and data apart from the development instance.
 // Runs share one, so that each clears away what an aborted one left
 const PROJECT = KEEP ? `cloudink-test-kept-${randomBytes(3).toString('hex')}` : 'cloudink-test'
@@ -453,9 +457,37 @@ async function privacy(a) {
 	}
 }
 
-console.log(`Setting up an empty Nextcloud on ${SERVER} ...`)
-try {
-	await start()
+/**
+ * A release archive, unpacked with Nextcloud's own reader: it takes long file
+ * names from GNU tar only (--format=gnutar) and cuts them short otherwise.
+ */
+function releaseArchive(archive) {
+	const inside = '/tmp/package'
+	const run = (...command) => docker(['exec', '-T', '-u', 'www-data', 'nextcloud', ...command])
+	const lines = (text) => text.split('\n').filter(Boolean)
+	run('mkdir', inside)
+	docker(['cp', archive, `nextcloud:${inside}/app.tar.gz`])
+	run('php', '-r', 'require "/var/www/html/lib/base.php";'
+		+ ` exit((new \\OC\\Archive\\TAR("${inside}/app.tar.gz"))->extract("${inside}/out") ? 0 : 1);`)
+
+	const listed = lines(execFileSync('tar', ['-tzf', archive], { encoding: 'utf8' })).filter((name) => !name.endsWith('/'))
+	const unpacked = new Set(lines(run('find', `${inside}/out`, '-type', 'f')).map((name) => name.slice(`${inside}/out/`.length)))
+	const lost = listed.filter((name) => !unpacked.has(name))
+	check('Nextcloud unpacks every file under its full name', listed.length > 0 && lost.length === 0, lost)
+
+	try {
+		occ(['integrity:check-app', `--path=${inside}/out/cloudink`, 'cloudink'])
+		check('the files match their signature', true)
+	} catch (e) {
+		check('the files match their signature', false, e.stdout)
+	}
+
+	const owners = new Set(lines(run('tar', '-tvzf', `${inside}/app.tar.gz`)).map((line) => line.split(/\s+/)[1]))
+	check('the archive names no user of the machine that built it', [...owners].join() === 'root/root', [...owners])
+}
+
+/** What the app does, with accounts made for the run */
+async function behaviour() {
 	const people = []
 	for (const name of ['a', 'b', 'c', 'd', 'e']) {
 		const uid = `cloudink-it-${name}`
@@ -475,6 +507,16 @@ try {
 	await calendarEvents({ server: SERVER, occ, check }, a, b)
 	await dayPhotos({ server: SERVER, check }, a, b)
 	await welcomeTour(e, a)
+}
+
+console.log(`Setting up an empty Nextcloud on ${SERVER} ...`)
+try {
+	await start()
+	if (PACKAGE) {
+		releaseArchive(PACKAGE)
+	} else {
+		await behaviour()
+	}
 } finally {
 	if (KEEP) {
 		console.log(`The test instance stays on ${SERVER}, administrator admin with the password ${SECRET}`)
