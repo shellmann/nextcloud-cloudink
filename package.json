@@ -1,6 +1,6 @@
 {
     "name": "nextcloud-cloudink",
-    "version": "0.3.0",
+    "version": "0.3.1",
     "private": true,
     "description": "A cheerful daily journal for Nextcloud",
     "license": "AGPL-3.0-or-later",

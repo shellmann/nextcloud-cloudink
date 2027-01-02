@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2027-01-02
+
+### Fixed
+- No more integrity warning about missing files after installing from the app store: Nextcloud cut two long file names short when unpacking the 0.3.0 package
+
 ## [0.3.0] - 2027-01-01
 
 ### Added

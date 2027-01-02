@@ -80,7 +80,7 @@ Ein ruhiger, heller Ort für ein paar Zeilen am Tag.
   (vom Browser geladen), und dein Server fragt dort nach Ortsteil oder Dorf und danach, wo ein eingetippter
   Ort liegt. Die Administration kann für die Karte andere Dienste angeben
     ]]></description>
-    <version>0.3.0</version>
+    <version>0.3.1</version>
     <licence>AGPL-3.0-or-later</licence>
     <author>shellmann</author>
     <namespace>Cloudink</namespace>
